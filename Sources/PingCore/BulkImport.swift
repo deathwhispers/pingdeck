@@ -141,18 +141,15 @@ public enum BulkImportParser {
         public let host: String
         public let note: String
         public let group: String
-        public let colorTag: TargetColorTag?
 
         public init(
             host: String,
             note: String,
-            group: String = "",
-            colorTag: TargetColorTag? = nil
+            group: String = ""
         ) {
             self.host = host
             self.note = note
             self.group = group
-            self.colorTag = colorTag
         }
     }
 
@@ -189,8 +186,7 @@ public enum BulkImportParser {
     public static func parse(
         _ text: String,
         existing: Set<String> = [],
-        defaultGroup: String = "",
-        defaultColorTag: TargetColorTag? = nil
+        defaultGroup: String = ""
     ) -> Result {
         var entries: [Entry] = []
         var rejected: [Rejected] = []
@@ -202,16 +198,11 @@ public enum BulkImportParser {
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
             if line.isEmpty || line.hasPrefix("#") { continue }
 
-            let (host, note, group, colorTag) = split(
-                line,
-                defaultGroup: defaultGroup,
-                defaultColorTag: defaultColorTag
-            )
+            let (host, note, group) = split(line, defaultGroup: defaultGroup)
             append(
                 host: host,
                 note: note,
                 group: group,
-                colorTag: colorTag,
                 lineNumber: index + 1,
                 rawLine: line,
                 seen: &seen,
@@ -227,10 +218,9 @@ public enum BulkImportParser {
     public static func parse(
         text: String,
         existing: Set<String> = [],
-        defaultGroup: String = "",
-        defaultColorTag: TargetColorTag? = nil
+        defaultGroup: String = ""
     ) -> Result {
-        parse(text, existing: existing, defaultGroup: defaultGroup, defaultColorTag: defaultColorTag)
+        parse(text, existing: existing, defaultGroup: defaultGroup)
     }
 
     /// 解析单个输入（目标或网段），供「添加」弹窗使用
@@ -239,7 +229,6 @@ public enum BulkImportParser {
         host: String,
         note: String,
         group: String = "",
-        colorTag: TargetColorTag? = nil,
         existing: Set<String> = []
     ) -> Result {
         var entries: [Entry] = []
@@ -254,7 +243,6 @@ public enum BulkImportParser {
             host: trimmedHost,
             note: trimmedNote,
             group: trimmedGroup,
-            colorTag: colorTag,
             lineNumber: 1,
             rawLine: rawLine,
             seen: &seen,
@@ -264,12 +252,12 @@ public enum BulkImportParser {
         return Result(entries: entries, rejected: rejected)
     }
 
-    /// 支持逗号分隔（如 CSV 格式 `host,note,group,colorTag`）以及空白分隔
+    /// 支持逗号分隔（如 CSV 格式 `host,note,group`）以及空白分隔；
+    /// 第 4 列及之后会被忽略，兼容旧的带颜色列文件
     private static func split(
         _ line: String,
-        defaultGroup: String,
-        defaultColorTag: TargetColorTag?
-    ) -> (host: String, note: String, group: String, colorTag: TargetColorTag?) {
+        defaultGroup: String
+    ) -> (host: String, note: String, group: String) {
         if line.contains(",") {
             let parts = line.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
             // 如果第一列包含空格，说明逗号出现在备注内部（如 "1.1.1.1 DNS, Gateway"）而非作为 CSV 列分隔符，回退为空白字符分隔
@@ -282,14 +270,7 @@ public enum BulkImportParser {
                 } else {
                     group = defaultGroup
                 }
-                let colorTag: TargetColorTag?
-                if parts.count >= 4 {
-                    let colorText = parts[3].trimmingCharacters(in: .whitespaces).lowercased()
-                    colorTag = TargetColorTag(rawValue: colorText) ?? defaultColorTag
-                } else {
-                    colorTag = defaultColorTag
-                }
-                return (host, note, group, colorTag)
+                return (host, note, group)
             }
         }
 
@@ -297,18 +278,16 @@ public enum BulkImportParser {
             return (
                 String(line[line.startIndex..<boundary]),
                 String(line[line.index(after: boundary)...]).trimmingCharacters(in: .whitespaces),
-                defaultGroup,
-                defaultColorTag
+                defaultGroup
             )
         }
-        return (line, "", defaultGroup, defaultColorTag)
+        return (line, "", defaultGroup)
     }
 
     private static func append(
         host: String,
         note: String,
         group: String,
-        colorTag: TargetColorTag?,
         lineNumber: Int,
         rawLine: String,
         seen: inout Set<String>,
@@ -322,7 +301,7 @@ public enum BulkImportParser {
                 let key = address.lowercased()
                 guard !seen.contains(key) else { continue }
                 seen.insert(key)
-                entries.append(Entry(host: address, note: note, group: group, colorTag: colorTag))
+                entries.append(Entry(host: address, note: note, group: group))
                 added += 1
             }
             if added == 0 {
@@ -346,6 +325,6 @@ public enum BulkImportParser {
             return
         }
         seen.insert(key)
-        entries.append(Entry(host: host, note: note, group: group, colorTag: colorTag))
+        entries.append(Entry(host: host, note: note, group: group))
     }
 }

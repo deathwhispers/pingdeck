@@ -132,22 +132,62 @@ final class ConfigSerializationTests: XCTestCase {
         )
     }
 
-    func testTargetWithGroupAndColorTagRoundTrip() throws {
+    func testTargetWithGroupRoundTrip() throws {
         let target = PingTarget(
             host: "10.0.0.1",
             note: "Gateway",
             enabled: true,
-            group: "IDC-A",
-            colorTag: .blue
+            group: "IDC-A"
         )
         let data = try JSONEncoder().encode(target)
         let decoded = try JSONDecoder().decode(PingTarget.self, from: data)
         XCTAssertEqual(decoded.host, "10.0.0.1")
         XCTAssertEqual(decoded.group, "IDC-A")
-        XCTAssertEqual(decoded.colorTag, .blue)
     }
 
-    func testTargetDecodesLegacyJSONWithoutGroupAndColor() throws {
+    /// 配置中的分组颜色可往返编解码
+    func testConfigurationRoundTripsGroupColors() throws {
+        let configuration = AppConfiguration(
+            targets: [PingTarget(host: "10.0.0.1", group: "IDC-A")],
+            groupColors: ["IDC-A": .blue, "Office": .green]
+        )
+        let data = try JSONEncoder().encode(configuration)
+        let decoded = try JSONDecoder().decode(AppConfiguration.self, from: data)
+        XCTAssertEqual(decoded.groupColors, ["IDC-A": .blue, "Office": .green])
+    }
+
+    /// 旧配置没有 groupColors 字段时按空处理
+    func testConfigurationWithoutGroupColorsDecodesEmpty() throws {
+        let legacyJSON = """
+        {
+          "targets": [],
+          "settings": { "interval": 1.0, "timeout": 2.0, "maxConcurrent": 16, "rotationInterval": 30.0 }
+        }
+        """.data(using: .utf8)!
+
+        let decoded = try JSONDecoder().decode(AppConfiguration.self, from: legacyJSON)
+        XCTAssertTrue(decoded.groupColors.isEmpty)
+    }
+
+    /// 旧目标上的 colorTag 字段会被忽略，不影响解码
+    func testTargetDecodesLegacyColorTagAndIgnoresIt() throws {
+        let legacyJSON = """
+        {
+          "id": "E621E1F8-C36C-495A-93FC-0C247A3E6E5F",
+          "host": "1.1.1.1",
+          "note": "DNS",
+          "enabled": true,
+          "group": "IDC-A",
+          "colorTag": "blue"
+        }
+        """.data(using: .utf8)!
+
+        let decoded = try JSONDecoder().decode(PingTarget.self, from: legacyJSON)
+        XCTAssertEqual(decoded.host, "1.1.1.1")
+        XCTAssertEqual(decoded.group, "IDC-A")
+    }
+
+    func testTargetDecodesLegacyJSONWithoutGroup() throws {
         let legacyJSON = """
         {
           "id": "E621E1F8-C36C-495A-93FC-0C247A3E6E5F",
@@ -160,7 +200,6 @@ final class ConfigSerializationTests: XCTestCase {
         let decoded = try JSONDecoder().decode(PingTarget.self, from: legacyJSON)
         XCTAssertEqual(decoded.host, "1.1.1.1")
         XCTAssertEqual(decoded.group, "")
-        XCTAssertNil(decoded.colorTag)
     }
 }
 
