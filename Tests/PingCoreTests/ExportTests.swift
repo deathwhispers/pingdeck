@@ -19,7 +19,7 @@ final class ExportTableTests: XCTestCase {
     /// 列值带类型：延迟是数字、状态是文本、最后响应时间是日期
     func testRowCarriesTypedValues() {
         let entry = ExportEntry(
-            target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产", colorTag: .blue),
+            target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产"),
             stats: makeStats()
         )
 
@@ -28,14 +28,13 @@ final class ExportTableTests: XCTestCase {
         XCTAssertEqual(row[0], .text("8.8.8.8"))
         XCTAssertEqual(row[1], .text("网关"))
         XCTAssertEqual(row[2], .text("生产"))
-        XCTAssertEqual(row[3], .text("blue"))
-        XCTAssertEqual(row[4], .status(.alive))
+        XCTAssertEqual(row[3], .status(.alive))
+        XCTAssertEqual(row[4], .number(12.5))
         XCTAssertEqual(row[5], .number(12.5))
         XCTAssertEqual(row[6], .number(12.5))
         XCTAssertEqual(row[7], .number(12.5))
-        XCTAssertEqual(row[8], .number(12.5))
-        XCTAssertEqual(row[9], .number(0))
-        XCTAssertEqual(row[10], .date(Date(timeIntervalSince1970: 1_700_000_000)))
+        XCTAssertEqual(row[8], .number(0))
+        XCTAssertEqual(row[9], .date(Date(timeIntervalSince1970: 1_700_000_000)))
     }
 
     /// 缺失的延迟与响应时间表示为空数值，不是 0
@@ -45,10 +44,9 @@ final class ExportTableTests: XCTestCase {
         let row = ExportTable(entries: [entry], labels: TestExportLabels.chinese).rows[0]
 
         XCTAssertEqual(row[2], .text(""))
-        XCTAssertEqual(row[3], .text(""))
-        XCTAssertEqual(row[5], .number(nil))
-        XCTAssertEqual(row[10], .date(nil))
-        XCTAssertEqual(row[9], .number(0))
+        XCTAssertEqual(row[4], .number(nil))
+        XCTAssertEqual(row[9], .date(nil))
+        XCTAssertEqual(row[8], .number(0))
     }
 
     /// 丢包率以百分比数值保存（5% 存 5 而不是 0.05），与表头「丢包率(%)」一致
@@ -60,7 +58,7 @@ final class ExportTableTests: XCTestCase {
 
         let row = ExportTable(entries: [entry], labels: TestExportLabels.chinese).rows[0]
 
-        XCTAssertEqual(row[9], .number(50))
+        XCTAssertEqual(row[8], .number(50))
     }
 }
 
@@ -78,27 +76,27 @@ final class CsvExporterCompatibilityTests: XCTestCase {
         let date = Date(timeIntervalSince1970: 1_700_000_000)
         stats.recordSuccess(12.5, at: date, seq: 0)
         let entry = ExportEntry(
-            target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产", colorTag: .blue),
+            target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产"),
             stats: stats
         )
 
         let csv = CsvExporter.csv(for: [entry], labels: TestExportLabels.chinese)
 
-        let expected = "\u{FEFF}目标,备注,分组,标签,状态,最新延迟(ms),平均延迟(ms),最小延迟(ms),最大延迟(ms),丢包率(%),最后响应时间\r\n"
-            + "8.8.8.8,网关,生产,blue,正常,12.500,12.500,12.500,12.500,0.00,\(expectedDateString(date))\r\n"
+        let expected = "\u{FEFF}目标,备注,分组,状态,最新延迟(ms),平均延迟(ms),最小延迟(ms),最大延迟(ms),丢包率(%),最后响应时间\r\n"
+            + "8.8.8.8,网关,生产,正常,12.500,12.500,12.500,12.500,0.00,\(expectedDateString(date))\r\n"
         XCTAssertEqual(csv, expected)
     }
 
     func testCSVUsesProvidedLabels() {
         let entry = ExportEntry(
-            target: PingTarget(host: "8.8.8.8", group: "Servers", colorTag: .red),
+            target: PingTarget(host: "8.8.8.8", group: "Servers"),
             stats: PingStats()
         )
 
         let csv = CsvExporter.csv(for: [entry], labels: TestExportLabels.english)
 
-        XCTAssertTrue(csv.contains("Target,Note,Group,Tag,Status"))
-        XCTAssertTrue(csv.contains("8.8.8.8,,Servers,red,Idle"))
+        XCTAssertTrue(csv.contains("Target,Note,Group,Status"))
+        XCTAssertTrue(csv.contains("8.8.8.8,,Servers,Idle"))
     }
 
     func testCSVEscapingIsUnchanged() {
@@ -118,7 +116,7 @@ final class JsonExporterTests: XCTestCase {
         stats.recordSuccess(12.5, at: Date(timeIntervalSince1970: 1_700_000_000), seq: 0)
         return [
             ExportEntry(
-                target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产", colorTag: .blue),
+                target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产"),
                 stats: stats
             )
         ]
@@ -141,7 +139,6 @@ final class JsonExporterTests: XCTestCase {
         XCTAssertEqual(target["host"] as? String, "8.8.8.8")
         XCTAssertEqual(target["note"] as? String, "网关")
         XCTAssertEqual(target["group"] as? String, "生产")
-        XCTAssertEqual(target["colorTag"] as? String, "blue")
         XCTAssertEqual(target["status"] as? String, "alive")
         XCTAssertEqual(target["lastLatencyMs"] as? Double, 12.5)
         XCTAssertEqual(target["lossRatePercent"] as? Double, 0)
@@ -158,7 +155,6 @@ final class JsonExporterTests: XCTestCase {
         let targets = try XCTUnwrap(root["targets"] as? [[String: Any]])
         let target = try XCTUnwrap(targets.first)
         XCTAssertEqual(target["group"] as? String, "")
-        XCTAssertEqual(target["colorTag"] as? String, "")
         XCTAssertTrue(target["lastLatencyMs"] is NSNull)
         XCTAssertTrue(target["lastResponseAt"] is NSNull)
     }
@@ -170,7 +166,7 @@ final class MarkdownExporterTests: XCTestCase {
         var stats = PingStats()
         stats.recordSuccess(12.5, at: Date(timeIntervalSince1970: 1_700_000_000), seq: 0)
         let entry = ExportEntry(
-            target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产", colorTag: .blue),
+            target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产"),
             stats: stats
         )
 
@@ -180,9 +176,9 @@ final class MarkdownExporterTests: XCTestCase {
             exportedAt: Date(timeIntervalSince1970: 1_700_000_000)
         )
 
-        XCTAssertTrue(markdown.contains("| 目标 | 备注 | 分组 | 标签 | 状态 | 最新延迟(ms) |"))
-        XCTAssertTrue(markdown.contains("| --- | --- | --- | --- | --- | --- |"))
-        XCTAssertTrue(markdown.contains("| 8.8.8.8 | 网关 | 生产 | blue | 正常 | 12.500 |"))
+        XCTAssertTrue(markdown.contains("| 目标 | 备注 | 分组 | 状态 | 最新延迟(ms) |"))
+        XCTAssertTrue(markdown.contains("| --- | --- | --- | --- | --- |"))
+        XCTAssertTrue(markdown.contains("| 8.8.8.8 | 网关 | 生产 | 正常 | 12.500 |"))
         XCTAssertTrue(markdown.contains("目标 1"))
         XCTAssertTrue(markdown.contains("正常 1"))
     }
@@ -194,7 +190,7 @@ final class TextExporterTests: XCTestCase {
         var stats = PingStats()
         stats.recordSuccess(12.5, at: Date(timeIntervalSince1970: 1_700_000_000), seq: 0)
         let entry = ExportEntry(
-            target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产", colorTag: .blue),
+            target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产"),
             stats: stats
         )
 
@@ -204,7 +200,6 @@ final class TextExporterTests: XCTestCase {
         XCTAssertTrue(text.contains("8.8.8.8"))
         XCTAssertTrue(text.contains("网关"))
         XCTAssertTrue(text.contains("生产"))
-        XCTAssertTrue(text.contains("blue"))
         XCTAssertTrue(text.contains("正常"))
         XCTAssertTrue(text.contains("12.500"))
     }
@@ -230,7 +225,7 @@ final class XlsxExporterTests: XCTestCase {
         var stats = PingStats()
         stats.recordSuccess(12.5, at: Date(timeIntervalSince1970: 1_700_000_000), seq: 0)
         return ExportEntry(
-            target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产", colorTag: .blue),
+            target: PingTarget(host: "8.8.8.8", note: "网关", group: "生产"),
             stats: stats
         )
     }
@@ -257,12 +252,11 @@ final class XlsxExporterTests: XCTestCase {
         let sheet = try XCTUnwrap(parts["xl/worksheets/sheet1.xml"])
         XCTAssertTrue(sheet.contains("<c r=\"A1\" s=\"1\" t=\"inlineStr\"><is><t>目标</t></is></c>"))
         XCTAssertTrue(sheet.contains("<c r=\"C1\" s=\"1\" t=\"inlineStr\"><is><t>分组</t></is></c>"))
-        XCTAssertTrue(sheet.contains("<c r=\"D1\" s=\"1\" t=\"inlineStr\"><is><t>标签</t></is></c>"))
+        XCTAssertTrue(sheet.contains("<c r=\"D1\" s=\"1\" t=\"inlineStr\"><is><t>状态</t></is></c>"))
         XCTAssertTrue(sheet.contains("<c r=\"A2\" t=\"inlineStr\"><is><t>8.8.8.8</t></is></c>"))
         XCTAssertTrue(sheet.contains("<c r=\"C2\" t=\"inlineStr\"><is><t>生产</t></is></c>"))
-        XCTAssertTrue(sheet.contains("<c r=\"D2\" t=\"inlineStr\"><is><t>blue</t></is></c>"))
-        XCTAssertTrue(sheet.contains("<c r=\"E2\" t=\"inlineStr\"><is><t>正常</t></is></c>"))
-        XCTAssertTrue(sheet.contains("<c r=\"F2\"><v>12.5</v></c>"))
+        XCTAssertTrue(sheet.contains("<c r=\"D2\" t=\"inlineStr\"><is><t>正常</t></is></c>"))
+        XCTAssertTrue(sheet.contains("<c r=\"E2\"><v>12.5</v></c>"))
     }
 
     /// 单元格内容里的 XML 特殊字符必须转义

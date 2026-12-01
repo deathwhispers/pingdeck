@@ -86,21 +86,16 @@ struct TargetDetailPanel: View {
             alignment: .leading,
             spacing: 6
         ) {
-            property(
-                L10n.detailPropertyGroup,
-                row.target.group.isEmpty ? String(localized: L10n.groupDefaultName) : row.target.group
-            )
             HStack(spacing: 5) {
-                Text(L10n.detailPropertyTag)
+                Text(L10n.detailPropertyGroup)
                     .foregroundStyle(.secondary)
-                if let tag = row.target.colorTag {
+                if let color = model.groupColor(for: row.target.group) {
                     Circle()
-                        .fill(tag.color)
+                        .fill(color.color)
                         .frame(width: 7, height: 7)
-                    Text(tag.localizedName)
-                } else {
-                    Text(L10n.detailNone)
+                        .help(color.localizedName)
                 }
+                Text(row.target.group.isEmpty ? String(localized: L10n.groupDefaultName) : row.target.group)
             }
             property(L10n.detailPropertySuccessFailure, "\(row.stats.received) / \(failed)")
             property(

@@ -70,23 +70,23 @@ final class BulkImportTests: XCTestCase {
         XCTAssertEqual(result.entries.first?.note, "Google DNS")
     }
 
-    func testParsesWithDefaultGroupAndColorTag() {
+    func testParsesWithDefaultGroup() {
         let result = BulkImportParser.parse(
             """
             8.8.8.8 Google DNS
             1.1.1.1
             """,
-            defaultGroup: "DNS Servers",
-            defaultColorTag: .blue
+            defaultGroup: "DNS Servers"
         )
 
         XCTAssertEqual(result.entries.count, 2)
-        XCTAssertEqual(result.entries[0], BulkImportParser.Entry(host: "8.8.8.8", note: "Google DNS", group: "DNS Servers", colorTag: .blue))
-        XCTAssertEqual(result.entries[1], BulkImportParser.Entry(host: "1.1.1.1", note: "", group: "DNS Servers", colorTag: .blue))
+        XCTAssertEqual(result.entries[0], BulkImportParser.Entry(host: "8.8.8.8", note: "Google DNS", group: "DNS Servers"))
+        XCTAssertEqual(result.entries[1], BulkImportParser.Entry(host: "1.1.1.1", note: "", group: "DNS Servers"))
         XCTAssertTrue(result.rejected.isEmpty)
     }
 
-    func testParsesCsvFormatWithGroupAndColorTag() {
+    /// 旧的 4 列文本仍可导入，第 4 列颜色会被忽略
+    func testParsesCsvFormatAndIgnoresLegacyColorColumn() {
         let result = BulkImportParser.parse(
             """
             1.1.1.1,Cloudflare DNS,Prod,red
@@ -94,28 +94,26 @@ final class BulkImportTests: XCTestCase {
             9.9.9.9,Quad9,,
             208.67.222.222,OpenDNS
             """,
-            defaultGroup: "DefaultGroup",
-            defaultColorTag: .gray
+            defaultGroup: "DefaultGroup"
         )
 
         XCTAssertEqual(result.entries.count, 4)
-        XCTAssertEqual(result.entries[0], BulkImportParser.Entry(host: "1.1.1.1", note: "Cloudflare DNS", group: "Prod", colorTag: .red))
-        XCTAssertEqual(result.entries[1], BulkImportParser.Entry(host: "8.8.8.8", note: "Google DNS", group: "Public", colorTag: .orange))
-        XCTAssertEqual(result.entries[2], BulkImportParser.Entry(host: "9.9.9.9", note: "Quad9", group: "DefaultGroup", colorTag: .gray))
-        XCTAssertEqual(result.entries[3], BulkImportParser.Entry(host: "208.67.222.222", note: "OpenDNS", group: "DefaultGroup", colorTag: .gray))
+        XCTAssertEqual(result.entries[0], BulkImportParser.Entry(host: "1.1.1.1", note: "Cloudflare DNS", group: "Prod"))
+        XCTAssertEqual(result.entries[1], BulkImportParser.Entry(host: "8.8.8.8", note: "Google DNS", group: "Public"))
+        XCTAssertEqual(result.entries[2], BulkImportParser.Entry(host: "9.9.9.9", note: "Quad9", group: "DefaultGroup"))
+        XCTAssertEqual(result.entries[3], BulkImportParser.Entry(host: "208.67.222.222", note: "OpenDNS", group: "DefaultGroup"))
         XCTAssertTrue(result.rejected.isEmpty)
     }
 
-    func testParseSingleTargetWithGroupAndColorTag() {
+    func testParseSingleTargetWithGroup() {
         let result = BulkImportParser.parse(
             host: "1.1.1.1",
             note: "Cloudflare",
-            group: "Anycast",
-            colorTag: .green
+            group: "Anycast"
         )
 
         XCTAssertEqual(result.entries.count, 1)
-        XCTAssertEqual(result.entries[0], BulkImportParser.Entry(host: "1.1.1.1", note: "Cloudflare", group: "Anycast", colorTag: .green))
+        XCTAssertEqual(result.entries[0], BulkImportParser.Entry(host: "1.1.1.1", note: "Cloudflare", group: "Anycast"))
         XCTAssertTrue(result.rejected.isEmpty)
     }
 

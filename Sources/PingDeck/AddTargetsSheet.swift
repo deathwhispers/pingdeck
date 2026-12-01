@@ -1,15 +1,15 @@
 import SwiftUI
 import PingCore
 
-/// 添加目标弹窗：支持单行、多行、网段、带备注/分组/颜色标签录入，
-/// 可选择追加到现有列表或整体替换，并立即开始探测
+/// 添加目标弹窗：支持单行、多行、网段、带备注/分组录入，
+/// 可选择追加到现有列表或整体替换，并可为分组设置颜色
 struct AddTargetsSheet: View {
     @EnvironmentObject private var model: PingDeckViewModel
     @State private var text: String = ""
     @State private var appendToExisting = false
     @State private var autoPrefillText = ""
     @State private var defaultGroup = ""
-    @State private var defaultColorTag: TargetColorTag?
+    @State private var groupColor: GroupColor?
     @State private var interval = PingSettings.default.interval
     @State private var timeout = PingSettings.default.timeout
     @State private var packetSize = PingSettings.default.packetSize
@@ -27,9 +27,26 @@ struct AddTargetsSheet: View {
         model.previewBulkImport(
             text,
             mode: mode,
-            defaultGroup: trimmedDefaultGroup,
-            defaultColorTag: defaultColorTag
+            defaultGroup: trimmedDefaultGroup
         )
+    }
+
+    /// 编辑区相对打开时是否有变化：替换模式下与自动回显一致视为没有变更
+    private var savePlan: AddTargetsSavePlan {
+        AddTargetsSavePlan.resolve(
+            mode: mode,
+            text: text,
+            autoPrefillText: autoPrefillText,
+            importableCount: preview.entries.count,
+            group: trimmedDefaultGroup,
+            color: groupColor,
+            savedColor: savedGroupColor
+        )
+    }
+
+    /// 所选分组当前保存的颜色
+    private var savedGroupColor: GroupColor? {
+        model.groupColor(for: trimmedDefaultGroup)
     }
 
     init() {}
@@ -52,7 +69,7 @@ struct AddTargetsSheet: View {
 
             modeSection
 
-            // 统一设置默认分组与默认颜色标签
+            // 统一设置默认分组及其颜色
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.bulkImportGroup)
@@ -82,18 +99,18 @@ struct AddTargetsSheet: View {
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.bulkImportColorTag)
+                    Text(L10n.groupColor)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     HStack(spacing: 6) {
                         Button {
-                            defaultColorTag = nil
+                            groupColor = nil
                         } label: {
                             ZStack {
                                 Circle()
                                     .strokeBorder(Color.secondary.opacity(0.4), lineWidth: 1)
                                     .frame(width: 18, height: 18)
-                                if defaultColorTag == nil {
+                                if groupColor == nil {
                                     Circle()
                                         .fill(Color.primary.opacity(0.6))
                                         .frame(width: 6, height: 6)
@@ -101,17 +118,17 @@ struct AddTargetsSheet: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .help(String(localized: L10n.targetEditorNoColorTag))
+                        .help(String(localized: L10n.groupColorNone))
 
-                        ForEach(TargetColorTag.allCases, id: \.self) { tag in
+                        ForEach(GroupColor.allCases, id: \.self) { color in
                             Button {
-                                defaultColorTag = tag
+                                groupColor = color
                             } label: {
                                 ZStack {
                                     Circle()
-                                        .fill(tag.color)
+                                        .fill(color.color)
                                         .frame(width: 18, height: 18)
-                                    if defaultColorTag == tag {
+                                    if groupColor == color {
                                         Circle()
                                             .stroke(Color.white, lineWidth: 2)
                                             .frame(width: 12, height: 12)
@@ -122,10 +139,13 @@ struct AddTargetsSheet: View {
                                 }
                             }
                             .buttonStyle(.plain)
-                            .help(tag.localizedName)
+                            .help(color.localizedName)
                         }
                     }
                     .frame(height: 24)
+                    .disabled(trimmedDefaultGroup.isEmpty)
+                    .opacity(trimmedDefaultGroup.isEmpty ? 0.4 : 1)
+                    .help(trimmedDefaultGroup.isEmpty ? String(localized: L10n.groupColorHint) : "")
                 }
             }
 
@@ -154,7 +174,7 @@ struct AddTargetsSheet: View {
                     importAndStart()
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(preview.entries.isEmpty)
+                .disabled(!savePlan.canSave)
             }
         }
         .padding(20)
@@ -164,6 +184,7 @@ struct AddTargetsSheet: View {
             if text.isEmpty {
                 text = autoPrefillText
             }
+            syncGroupColor()
             if !didPrefillProbeSettings {
                 interval = PingSettings.clampInterval(model.settings.interval)
                 timeout = PingSettings.clampTimeout(model.settings.timeout)
@@ -174,6 +195,14 @@ struct AddTargetsSheet: View {
         .onChange(of: appendToExisting) { _, newValue in
             applyModeChange(to: newValue ? .append : .replace)
         }
+        .onChange(of: defaultGroup) { _, _ in
+            syncGroupColor()
+        }
+    }
+
+    /// 分组名变化时带出该分组已保存的颜色
+    private func syncGroupColor() {
+        groupColor = savedGroupColor
     }
 
     /// 单个复选框：默认关闭即整体替换，勾选后追加到现有目标之后
@@ -198,7 +227,9 @@ struct AddTargetsSheet: View {
     }
 
     private var confirmTitle: String {
-        guard !preview.entries.isEmpty else { return String(localized: L10n.commonSave) }
+        guard savePlan.importsTargets else {
+            return String(localized: L10n.addSaveGroupColor)
+        }
         switch mode {
         case .append:
             return String(localized: L10n.importConfirmAppend(preview.entries.count))
@@ -307,14 +338,26 @@ struct AddTargetsSheet: View {
     }
 
     private func importAndStart() {
-        model.applyProbeSettings(interval: interval, timeout: timeout, packetSize: packetSize)
-        let result = model.importTargetsAndStart(
-            text,
-            mode: mode,
-            defaultGroup: trimmedDefaultGroup,
-            defaultColorTag: defaultColorTag
-        )
+        let importsTargets = savePlan.importsTargets
+        let colorChange = savePlan.updatesGroupColor
+
+        if colorChange {
+            model.setGroupColor(groupColor, for: trimmedDefaultGroup)
+        }
+
+        var result: BulkImportParser.Result?
+        if importsTargets {
+            model.applyProbeSettings(interval: interval, timeout: timeout, packetSize: packetSize)
+            result = model.importTargetsAndStart(
+                text,
+                mode: mode,
+                defaultGroup: trimmedDefaultGroup
+            )
+        }
+
         model.closeSheet()
+
+        guard let result else { return }
         var message = String(localized: L10n.alertImportCompletedMessage(result.entries.count))
         if !result.rejected.isEmpty {
             message += String(localized: L10n.alertImportCompletedSkipped(result.rejected.count))
@@ -322,6 +365,37 @@ struct AddTargetsSheet: View {
         model.alert = AppAlert(
             title: String(localized: L10n.alertImportCompletedTitle),
             message: message
+        )
+    }
+}
+
+/// 添加弹窗保存时要做的事：导入目标与更新分组颜色互不依赖
+struct AddTargetsSavePlan: Equatable {
+    let importsTargets: Bool
+    let updatesGroupColor: Bool
+
+    var canSave: Bool { importsTargets || updatesGroupColor }
+
+    /// 替换模式下编辑区仍等于自动回显时视为没有目标变更，避免仅改颜色就整表重建
+    static func resolve(
+        mode: ImportMode,
+        text: String,
+        autoPrefillText: String,
+        importableCount: Int,
+        group: String,
+        color: GroupColor?,
+        savedColor: GroupColor?
+    ) -> AddTargetsSavePlan {
+        let targetTextChanged: Bool
+        switch mode {
+        case .append:
+            targetTextChanged = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .replace:
+            targetTextChanged = !text.isEmpty && text != autoPrefillText
+        }
+        return AddTargetsSavePlan(
+            importsTargets: targetTextChanged && importableCount > 0,
+            updatesGroupColor: !group.isEmpty && color != savedColor
         )
     }
 }

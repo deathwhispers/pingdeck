@@ -9,6 +9,15 @@ private nonisolated let l10nBundleDescription = LocalizedStringResource.BundleDe
 
 enum L10n {
     /**
+     Add targets: save group color button
+     
+     Localized string for key “add.saveGroupColor” in table “Localizable.xcstrings”.
+     */
+    static var addSaveGroupColor: LocalizedStringResource {
+        LocalizedStringResource("add.saveGroupColor", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
      Add target alert fallback message
      
      Localized string for key “alert.addFailed.defaultMessage” in table “Localizable.xcstrings”.
@@ -189,15 +198,6 @@ enum L10n {
     }
 
     /**
-     Bulk import color tag field label
-     
-     Localized string for key “bulkImport.colorTag” in table “Localizable.xcstrings”.
-     */
-    static var bulkImportColorTag: LocalizedStringResource {
-        LocalizedStringResource("bulkImport.colorTag", table: "Localizable", bundle: l10nBundleDescription)
-    }
-
-    /**
      Bulk import group field label
      
      Localized string for key “bulkImport.group” in table “Localizable.xcstrings”.
@@ -321,15 +321,6 @@ enum L10n {
      */
     static var colorYellow: LocalizedStringResource {
         LocalizedStringResource("color.yellow", table: "Localizable", bundle: l10nBundleDescription)
-    }
-
-    /**
-     Color tag column title in table
-     
-     Localized string for key “colorTag.columnTitle” in table “Localizable.xcstrings”.
-     */
-    static var colorTagColumnTitle: LocalizedStringResource {
-        LocalizedStringResource("colorTag.columnTitle", table: "Localizable", bundle: l10nBundleDescription)
     }
 
     /**
@@ -477,15 +468,6 @@ enum L10n {
     }
 
     /**
-     Detail property: no value
-     
-     Localized string for key “detail.none” in table “Localizable.xcstrings”.
-     */
-    static var detailNone: LocalizedStringResource {
-        LocalizedStringResource("detail.none", table: "Localizable", bundle: l10nBundleDescription)
-    }
-
-    /**
      Detail outcome: failure
      
      Localized string for key “detail.outcome.failure” in table “Localizable.xcstrings”.
@@ -591,15 +573,6 @@ enum L10n {
      */
     static var detailPropertySuccessFailure: LocalizedStringResource {
         LocalizedStringResource("detail.property.successFailure", table: "Localizable", bundle: l10nBundleDescription)
-    }
-
-    /**
-     Detail panel: color tag property
-     
-     Localized string for key “detail.property.tag” in table “Localizable.xcstrings”.
-     */
-    static var detailPropertyTag: LocalizedStringResource {
-        LocalizedStringResource("detail.property.tag", table: "Localizable", bundle: l10nBundleDescription)
     }
 
     /**
@@ -846,12 +819,39 @@ enum L10n {
     }
 
     /**
-     All tags filter option label
+     Group filter: all groups
      
-     Localized string for key “filter.allTags” in table “Localizable.xcstrings”.
+     Localized string for key “filter.allGroups” in table “Localizable.xcstrings”.
      */
-    static var filterAllTags: LocalizedStringResource {
-        LocalizedStringResource("filter.allTags", table: "Localizable", bundle: l10nBundleDescription)
+    static var filterAllGroups: LocalizedStringResource {
+        LocalizedStringResource("filter.allGroups", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     Group color label
+     
+     Localized string for key “group.color” in table “Localizable.xcstrings”.
+     */
+    static var groupColor: LocalizedStringResource {
+        LocalizedStringResource("group.color", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     Group color: requires a group name
+     
+     Localized string for key “group.color.hint” in table “Localizable.xcstrings”.
+     */
+    static var groupColorHint: LocalizedStringResource {
+        LocalizedStringResource("group.color.hint", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     Group color: no color
+     
+     Localized string for key “group.color.none” in table “Localizable.xcstrings”.
+     */
+    static var groupColorNone: LocalizedStringResource {
+        LocalizedStringResource("group.color.none", table: "Localizable", bundle: l10nBundleDescription)
     }
 
     /**
@@ -1737,15 +1737,6 @@ enum L10n {
     }
 
     /**
-     Color tag field label in target editor
-     
-     Localized string for key “targetEditor.colorTag” in table “Localizable.xcstrings”.
-     */
-    static var targetEditorColorTag: LocalizedStringResource {
-        LocalizedStringResource("targetEditor.colorTag", table: "Localizable", bundle: l10nBundleDescription)
-    }
-
-    /**
      Group field label in target editor
      
      Localized string for key “targetEditor.group” in table “Localizable.xcstrings”.
@@ -1761,15 +1752,6 @@ enum L10n {
      */
     static var targetEditorGroupPlaceholder: LocalizedStringResource {
         LocalizedStringResource("targetEditor.groupPlaceholder", table: "Localizable", bundle: l10nBundleDescription)
-    }
-
-    /**
-     Option for no color tag in target editor
-     
-     Localized string for key “targetEditor.noColorTag” in table “Localizable.xcstrings”.
-     */
-    static var targetEditorNoColorTag: LocalizedStringResource {
-        LocalizedStringResource("targetEditor.noColorTag", table: "Localizable", bundle: l10nBundleDescription)
     }
 
     /**

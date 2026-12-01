@@ -70,6 +70,13 @@ struct GroupSectionCard: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 12)
 
+                if let color = model.groupColor(for: section.groupName) {
+                    Circle()
+                        .fill(color.color)
+                        .frame(width: 8, height: 8)
+                        .help(color.localizedName)
+                }
+
                 Text(section.groupName.isEmpty ? String(localized: L10n.groupDefaultName) : section.groupName)
                     .font(.headline)
                     .foregroundStyle(.primary)
@@ -177,16 +184,6 @@ struct GroupedRowView: View {
                     .foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.6))
             }
             .buttonStyle(.plain)
-
-            // 颜色圆点
-            if let tag = row.target.colorTag {
-                Circle()
-                    .fill(tag.color)
-                    .frame(width: 8, height: 8)
-                    .help(tag.localizedName)
-            } else {
-                Spacer().frame(width: 8)
-            }
 
             // 主机与备注
             HStack(spacing: 6) {

@@ -1,7 +1,7 @@
 import Foundation
 
-/// 目标颜色标签
-public enum TargetColorTag: String, Codable, CaseIterable, Hashable, Sendable {
+/// 分组颜色
+public enum GroupColor: String, Codable, CaseIterable, Hashable, Sendable {
     case red
     case orange
     case yellow
@@ -18,22 +18,19 @@ public struct PingTarget: Identifiable, Codable, Hashable, Sendable {
     public var note: String
     public var enabled: Bool
     public var group: String
-    public var colorTag: TargetColorTag?
 
     public init(
         id: UUID = UUID(),
         host: String,
         note: String = "",
         enabled: Bool = true,
-        group: String = "",
-        colorTag: TargetColorTag? = nil
+        group: String = ""
     ) {
         self.id = id
         self.host = host
         self.note = note
         self.enabled = enabled
         self.group = group
-        self.colorTag = colorTag
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -42,7 +39,6 @@ public struct PingTarget: Identifiable, Codable, Hashable, Sendable {
         case note
         case enabled
         case group
-        case colorTag
     }
 
     public init(from decoder: Decoder) throws {
@@ -52,7 +48,6 @@ public struct PingTarget: Identifiable, Codable, Hashable, Sendable {
         note = (try? container.decodeIfPresent(String.self, forKey: .note)) ?? ""
         enabled = (try? container.decodeIfPresent(Bool.self, forKey: .enabled)) ?? true
         group = (try? container.decodeIfPresent(String.self, forKey: .group)) ?? ""
-        colorTag = try? container.decodeIfPresent(TargetColorTag.self, forKey: .colorTag)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -62,7 +57,6 @@ public struct PingTarget: Identifiable, Codable, Hashable, Sendable {
         try container.encode(note, forKey: .note)
         try container.encode(enabled, forKey: .enabled)
         try container.encode(group, forKey: .group)
-        try container.encodeIfPresent(colorTag, forKey: .colorTag)
     }
 }
 
@@ -367,9 +361,29 @@ public struct PingSettings: Codable, Sendable, Equatable {
 public struct AppConfiguration: Codable, Sendable {
     public var targets: [PingTarget]
     public var settings: PingSettings
+    /// 分组名到分组颜色的映射；空分组名（默认分组）不参与
+    public var groupColors: [String: GroupColor]
 
-    public init(targets: [PingTarget] = [], settings: PingSettings = .default) {
+    public init(
+        targets: [PingTarget] = [],
+        settings: PingSettings = .default,
+        groupColors: [String: GroupColor] = [:]
+    ) {
         self.targets = targets
         self.settings = settings
+        self.groupColors = groupColors
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case targets
+        case settings
+        case groupColors
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        targets = (try? container.decodeIfPresent([PingTarget].self, forKey: .targets)) ?? []
+        settings = (try? container.decodeIfPresent(PingSettings.self, forKey: .settings)) ?? .default
+        groupColors = (try? container.decodeIfPresent([String: GroupColor].self, forKey: .groupColors)) ?? [:]
     }
 }

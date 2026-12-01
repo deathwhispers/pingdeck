@@ -1,21 +1,18 @@
 import SwiftUI
 import PingCore
 
-/// 顶部颜色过滤胶囊栏与视图切换栏
-struct ColorFilterBar: View {
+/// 顶部分组过滤胶囊栏与视图切换栏
+struct GroupFilterBar: View {
     @EnvironmentObject private var model: PingDeckViewModel
 
     var body: some View {
         HStack(spacing: 8) {
-            // "全部" 过滤胶囊
+            // "全部分组" 过滤胶囊
             allFilterPill
 
-            // 各颜色标签过滤胶囊
-            ForEach(TargetColorTag.allCases, id: \.self) { color in
-                let count = model.colorTagCounts[color] ?? 0
-                if count > 0 || model.selectedColorFilter == color {
-                    colorFilterPill(color: color, count: count)
-                }
+            // 各分组过滤胶囊
+            ForEach(model.groupSummaries) { summary in
+                groupFilterPill(summary)
             }
 
             Spacer()
@@ -58,12 +55,12 @@ struct ColorFilterBar: View {
     }
 
     private var allFilterPill: some View {
-        let isSelected = model.selectedColorFilter == nil
+        let isSelected = model.selectedGroupFilter == nil
         return Button {
-            model.selectedColorFilter = nil
+            model.selectedGroupFilter = nil
         } label: {
             HStack(spacing: 4) {
-                Text(L10n.filterAllTags)
+                Text(L10n.filterAllGroups)
                 Text("\(model.targets.count)")
                     .monospacedDigit()
                     .foregroundStyle(isSelected ? Color.white.opacity(0.9) : Color.secondary)
@@ -80,45 +77,47 @@ struct ColorFilterBar: View {
         .buttonStyle(.plain)
     }
 
-    private func colorFilterPill(color: TargetColorTag, count: Int) -> some View {
-        let isSelected = model.selectedColorFilter == color
+    private func groupFilterPill(_ summary: GroupSummary) -> some View {
+        let isSelected = model.selectedGroupFilter == summary.name
+        let fill = summary.color?.color ?? Color.accentColor
+        let selectedText: Color = summary.color == .yellow ? .black : .white
         return Button {
-            if model.selectedColorFilter == color {
-                model.selectedColorFilter = nil
+            if isSelected {
+                model.selectedGroupFilter = nil
             } else {
-                model.selectedColorFilter = color
+                model.selectedGroupFilter = summary.name
             }
         } label: {
             HStack(spacing: 5) {
-                Circle()
-                    .fill(color.color)
-                    .frame(width: 8, height: 8)
-                Text("\(count)")
+                if let color = summary.color {
+                    Circle()
+                        .fill(isSelected ? selectedText.opacity(0.9) : color.color)
+                        .frame(width: 8, height: 8)
+                }
+                Text(summary.name.isEmpty ? String(localized: L10n.groupDefaultName) : summary.name)
+                    .font(.caption)
+                    .lineLimit(1)
+                Text("\(summary.count)")
                     .font(.caption)
                     .monospacedDigit()
-                    .foregroundStyle(
-                        isSelected
-                            ? (color == .yellow ? Color.black.opacity(0.85) : Color.white.opacity(0.9))
-                            : Color.secondary
-                    )
+                    .foregroundStyle(isSelected ? selectedText.opacity(0.9) : Color.secondary)
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(
                 Capsule()
-                    .fill(isSelected ? color.color : Color.secondary.opacity(0.12))
+                    .fill(isSelected ? fill : Color.secondary.opacity(0.12))
             )
             .overlay(
                 Capsule()
-                    .strokeBorder(isSelected ? Color.clear : color.color.opacity(0.3), lineWidth: 1)
+                    .strokeBorder(
+                        isSelected ? Color.clear : (summary.color?.color.opacity(0.3) ?? Color.clear),
+                        lineWidth: 1
+                    )
             )
-            .foregroundStyle(
-                isSelected
-                    ? (color == .yellow ? Color.black : Color.white)
-                    : Color.primary
-            )
+            .foregroundStyle(isSelected ? selectedText : Color.primary)
         }
         .buttonStyle(.plain)
-        .help(color.localizedName)
+        .help(summary.name.isEmpty ? String(localized: L10n.groupDefaultName) : summary.name)
     }
 }
