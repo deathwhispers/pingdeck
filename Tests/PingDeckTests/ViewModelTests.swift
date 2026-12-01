@@ -222,21 +222,19 @@ final class BulkImportModeTests: XCTestCase {
         XCTAssertEqual(model.targets.map { $0.host }, ["old.com"])
     }
 
-    /// 追加并开跑：保留现有目标，新一批目标使用本次录入的分组与标签
+    /// 追加并开跑：保留现有目标，新一批目标使用本次录入的分组
     func testImportTargetsAndStartInAppendModeKeepsExistingAndAppliesBatchDefaults() {
         let model = makeModel(["127.0.0.1"])
 
         let result = model.importTargetsAndStart(
             "127.0.0.2",
             mode: .append,
-            defaultGroup: "Batch2",
-            defaultColorTag: .purple
+            defaultGroup: "Batch2"
         )
 
         XCTAssertEqual(result.entries.count, 1)
         XCTAssertEqual(model.targets.map(\.host), ["127.0.0.1", "127.0.0.2"])
         XCTAssertEqual(model.targets.last?.group, "Batch2")
-        XCTAssertEqual(model.targets.last?.colorTag, .purple)
         XCTAssertTrue(model.isRunning)
     }
 
@@ -247,14 +245,12 @@ final class BulkImportModeTests: XCTestCase {
         let result = model.importTargetsAndStart(
             "127.0.0.2",
             mode: .replace,
-            defaultGroup: "Batch3",
-            defaultColorTag: .blue
+            defaultGroup: "Batch3"
         )
 
         XCTAssertEqual(result.entries.count, 1)
         XCTAssertEqual(model.targets.map(\.host), ["127.0.0.2"])
         XCTAssertEqual(model.targets.first?.group, "Batch3")
-        XCTAssertEqual(model.targets.first?.colorTag, .blue)
         XCTAssertTrue(model.isRunning)
     }
 }
@@ -468,30 +464,46 @@ final class TargetGroupingAndTagsTests: XCTestCase {
         return PingDeckViewModel(configuration: configuration, store: InMemoryConfigStore())
     }
 
-    /// 1. 测试 selectedColorFilter 过滤不同颜色标签目标
-    func testSelectedColorFilter() {
-        let t1 = PingTarget(host: "1.1.1.1", colorTag: .red)
-        let t2 = PingTarget(host: "2.2.2.2", colorTag: .green)
-        let t3 = PingTarget(host: "3.3.3.3", colorTag: nil)
-        let t4 = PingTarget(host: "4.4.4.4", colorTag: .red)
+    /// 1. 测试 selectedGroupFilter 按分组过滤
+    func testSelectedGroupFilter() {
+        let t1 = PingTarget(host: "1.1.1.1", group: "Prod")
+        let t2 = PingTarget(host: "2.2.2.2", group: "Prod")
+        let t3 = PingTarget(host: "3.3.3.3", group: "Dev")
+        let t4 = PingTarget(host: "4.4.4.4", group: "")
         let model = makeModel(targets: [t1, t2, t3, t4])
 
         // 默认不过滤
-        XCTAssertNil(model.selectedColorFilter)
+        XCTAssertNil(model.selectedGroupFilter)
         XCTAssertEqual(model.filteredRows.count, 4)
 
-        // 过滤 red
-        model.selectedColorFilter = .red
+        // 过滤 Prod
+        model.selectedGroupFilter = "Prod"
         XCTAssertEqual(model.filteredRows.count, 2)
-        XCTAssertTrue(model.filteredRows.allSatisfy { $0.target.colorTag == .red })
+        XCTAssertTrue(model.filteredRows.allSatisfy { $0.target.group == "Prod" })
 
-        // 过滤 blue (不存在)
-        model.selectedColorFilter = .blue
+        // 过滤不存在的分组
+        model.selectedGroupFilter = "Missing"
         XCTAssertEqual(model.filteredRows.count, 0)
 
+        // 过滤默认分组
+        model.selectedGroupFilter = ""
+        XCTAssertEqual(model.filteredRows.count, 1)
+        XCTAssertEqual(model.filteredRows.first?.target.group, "")
+
         // 重置为 nil
-        model.selectedColorFilter = nil
+        model.selectedGroupFilter = nil
         XCTAssertEqual(model.filteredRows.count, 4)
+    }
+
+    /// 目标变化后，已不存在的分组筛选自动复位
+    func testGroupFilterResetsWhenGroupDisappears() {
+        let t1 = PingTarget(host: "1.1.1.1", group: "Prod")
+        let model = makeModel(targets: [t1])
+        model.selectedGroupFilter = "Prod"
+
+        model.removeTargets(ids: [t1.id])
+
+        XCTAssertNil(model.selectedGroupFilter)
     }
 
     /// 2. 测试 groupedSections 正确分组与组内在线/异常统计、排序规则
@@ -588,45 +600,69 @@ final class TargetGroupingAndTagsTests: XCTestCase {
         XCTAssertTrue(model.groupedSections.allSatisfy { !$0.isCollapsed })
     }
 
-    /// 5. 测试 availableGroups 与 colorTagCounts
-    func testAvailableGroupsAndColorTagCounts() {
-        let t1 = PingTarget(host: "a.com", group: "Beta", colorTag: .red)
-        let t2 = PingTarget(host: "b.com", group: "Alpha", colorTag: .red)
-        let t3 = PingTarget(host: "c.com", group: "Beta", colorTag: .green)
-        let t4 = PingTarget(host: "d.com", group: "", colorTag: nil)
-        let t5 = PingTarget(host: "e.com", group: "   ", colorTag: nil)
-        let model = makeModel(targets: [t1, t2, t3, t4, t5])
+    /// 5. 测试 availableGroups 与 groupSummaries
+    func testAvailableGroupsAndSummaries() {
+        let t1 = PingTarget(host: "a.com", group: "Beta")
+        let t2 = PingTarget(host: "b.com", group: "Alpha")
+        let t3 = PingTarget(host: "c.com", group: "Beta")
+        let t4 = PingTarget(host: "d.com", group: "")
+        let t5 = PingTarget(host: "e.com", group: "   ")
+        let configuration = AppConfiguration(
+            targets: [t1, t2, t3, t4, t5],
+            groupColors: ["Beta": .green]
+        )
+        let model = PingDeckViewModel(configuration: configuration, store: InMemoryConfigStore())
 
         // availableGroups: 字母序排序，去重，排除空字符串和全空白
         XCTAssertEqual(model.availableGroups, ["Alpha", "Beta"])
 
-        // colorTagCounts
-        XCTAssertEqual(model.colorTagCounts[.red], 2)
-        XCTAssertEqual(model.colorTagCounts[.green], 1)
-        XCTAssertNil(model.colorTagCounts[.blue])
+        // groupSummaries: 具名分组按名称排序，默认分组排最后
+        XCTAssertEqual(model.groupSummaries.map(\.name), ["   ", "Alpha", "Beta", ""])
+        XCTAssertEqual(model.groupSummaries.map(\.count), [1, 1, 2, 1])
+        XCTAssertEqual(model.groupSummaries.first { $0.name == "Beta" }?.color, .green)
+        XCTAssertNil(model.groupSummaries.first { $0.name == "Alpha" }?.color)
+        XCTAssertNil(model.groupSummaries.first { $0.name == "" }?.color)
     }
 
-    /// 6. 测试 addTargets 与 updateTarget 支持分组与颜色标签
-    func testAddTargetAndUpdateTargetWithGroupAndColorTag() {
+    /// 6. 测试 addTargets 与 updateTarget 支持分组
+    func testAddTargetAndUpdateTargetWithGroup() {
         let model = makeModel(targets: [])
 
-        model.addTargets(host: "1.1.1.1", note: "DNS", enabled: true, group: "Infra", colorTag: .blue)
+        model.addTargets(host: "1.1.1.1", note: "DNS", enabled: true, group: "Infra")
         XCTAssertEqual(model.targets.count, 1)
         XCTAssertEqual(model.targets[0].group, "Infra")
-        XCTAssertEqual(model.targets[0].colorTag, .blue)
 
         let id = model.targets[0].id
-        model.updateTarget(id: id, host: "1.1.1.1", note: "DNS-Updated", enabled: true, group: "Core", colorTag: .purple)
+        model.updateTarget(id: id, host: "1.1.1.1", note: "DNS-Updated", enabled: true, group: "Core")
         XCTAssertEqual(model.targets[0].note, "DNS-Updated")
         XCTAssertEqual(model.targets[0].group, "Core")
-        XCTAssertEqual(model.targets[0].colorTag, .purple)
 
         var modified = model.targets[0]
         modified.group = "Edge"
-        modified.colorTag = .orange
         model.updateTarget(modified)
         XCTAssertEqual(model.targets[0].group, "Edge")
-        XCTAssertEqual(model.targets[0].colorTag, .orange)
+    }
+
+    /// 分组颜色可设置、清除并写入配置；空分组名不参与
+    func testSetAndClearGroupColorPersists() {
+        let store = InMemoryConfigStore()
+        let model = PingDeckViewModel(
+            configuration: AppConfiguration(targets: [PingTarget(host: "a.com", group: "Prod")]),
+            store: store
+        )
+
+        model.setGroupColor(.blue, for: "Prod")
+        XCTAssertEqual(model.groupColor(for: "Prod"), .blue)
+
+        model.setGroupColor(nil, for: "Prod")
+        XCTAssertNil(model.groupColor(for: "Prod"))
+
+        model.setGroupColor(.red, for: "")
+        XCTAssertNil(model.groupColor(for: ""))
+
+        model.setGroupColor(.purple, for: "Prod")
+        model.saveNow()
+        XCTAssertEqual(store.saved?.groupColors, ["Prod": .purple])
     }
 }
 
@@ -744,12 +780,12 @@ final class UnifiedAddTargetsTests: XCTestCase {
     }
 
     func testExportTargetsAsEditableText() {
-        let t1 = PingTarget(host: "1.1.1.1", note: "DNS", enabled: true, group: "IDC1", colorTag: .red)
-        let t2 = PingTarget(host: "8.8.8.8", note: "", enabled: true, group: "", colorTag: nil)
+        let t1 = PingTarget(host: "1.1.1.1", note: "DNS", enabled: true, group: "IDC1")
+        let t2 = PingTarget(host: "8.8.8.8", note: "", enabled: true, group: "")
         let model = makeModel(targets: [t1, t2])
 
         let text = model.exportTargetsAsEditableText()
-        XCTAssertTrue(text.contains("1.1.1.1, DNS, IDC1, red"))
+        XCTAssertTrue(text.contains("1.1.1.1, DNS, IDC1"))
         XCTAssertTrue(text.contains("8.8.8.8"))
     }
 
@@ -758,7 +794,7 @@ final class UnifiedAddTargetsTests: XCTestCase {
         let model = makeModel(targets: [t1])
 
         let input = """
-        1.1.1.1, Cloudflare, Prod, blue
+        1.1.1.1, Cloudflare, Prod
         2.2.2.2
         """
         let result = model.replaceAllTargetsAndStart(input)
@@ -768,7 +804,6 @@ final class UnifiedAddTargetsTests: XCTestCase {
         XCTAssertEqual(model.targets[0].host, "1.1.1.1")
         XCTAssertEqual(model.targets[0].note, "Cloudflare")
         XCTAssertEqual(model.targets[0].group, "Prod")
-        XCTAssertEqual(model.targets[0].colorTag, .blue)
         XCTAssertEqual(model.targets[1].host, "2.2.2.2")
         XCTAssertTrue(model.isRunning)
     }

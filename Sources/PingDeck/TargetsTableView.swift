@@ -3,7 +3,6 @@ import PingCore
 
 /// 表格列
 enum TargetColumn: String, CaseIterable, Identifiable {
-    case colorTag
     case target
     case group
     case status
@@ -19,7 +18,6 @@ enum TargetColumn: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .colorTag: return String(localized: L10n.colorTagColumnTitle)
         case .target: return String(localized: L10n.tableColumnTarget)
         case .group: return String(localized: L10n.groupColumnTitle)
         case .status: return String(localized: L10n.tableColumnStatus)
@@ -35,7 +33,6 @@ enum TargetColumn: String, CaseIterable, Identifiable {
 
     var sortField: SortSpec.Field {
         switch self {
-        case .colorTag: return .colorTag
         case .target: return .target
         case .group: return .group
         case .status: return .status
@@ -51,7 +48,6 @@ enum TargetColumn: String, CaseIterable, Identifiable {
 
     var alignment: TableColumnAlignment {
         switch self {
-        case .colorTag: return .center
         case .target, .status, .group: return .leading
         default: return .trailing
         }
@@ -62,7 +58,6 @@ enum TargetColumn: String, CaseIterable, Identifiable {
 
     var minWidth: CGFloat {
         switch self {
-        case .colorTag: return 24
         case .target: return 160
         case .group: return 70
         case .status: return 70
@@ -75,7 +70,6 @@ enum TargetColumn: String, CaseIterable, Identifiable {
 
     var idealWidth: CGFloat {
         switch self {
-        case .colorTag: return 32
         case .target: return 320
         case .group: return 100
         case .status: return 92
@@ -88,7 +82,6 @@ enum TargetColumn: String, CaseIterable, Identifiable {
 
     var maxWidth: CGFloat {
         switch self {
-        case .colorTag: return 40
         case .target: return 800
         case .group: return 200
         case .status: return 160
@@ -113,8 +106,6 @@ struct TargetRowComparator: SortComparator {
     func compare(_ lhs: TargetRow, _ rhs: TargetRow) -> ComparisonResult {
         let result: ComparisonResult
         switch field {
-        case .colorTag:
-            result = ordered(lhs.target.colorTag?.rawValue, rhs.target.colorTag?.rawValue)
         case .target:
             result = ordered(lhs.target.host.localizedStandardCompare(rhs.target.host))
         case .group:
@@ -196,14 +187,6 @@ struct TargetsTableView: View {
             columnCustomization: $columnCustomization
         ) {
             TableColumnBuilder<TargetRow, TargetRowComparator>.buildBlock(
-                tableColumn(.colorTag) { row in
-                    if let tag = row.target.colorTag {
-                        Circle()
-                            .fill(tag.color)
-                            .frame(width: 8, height: 8)
-                            .help(tag.localizedName)
-                    }
-                },
                 tableColumn(.target) { row in
                     HStack(spacing: 6) {
                         Text(row.target.host)
@@ -219,9 +202,17 @@ struct TargetsTableView: View {
                     .help(row.stats.displayMessage.isEmpty ? row.stats.status.displayName : row.stats.displayMessage)
                 },
                 tableColumn(.group) { row in
-                    Text(row.target.group.isEmpty ? String(localized: L10n.groupDefaultName) : row.target.group)
-                        .foregroundStyle(row.target.group.isEmpty ? .secondary : .primary)
-                        .lineLimit(1)
+                    HStack(spacing: 5) {
+                        if let color = model.groupColor(for: row.target.group) {
+                            Circle()
+                                .fill(color.color)
+                                .frame(width: 7, height: 7)
+                                .help(color.localizedName)
+                        }
+                        Text(row.target.group.isEmpty ? String(localized: L10n.groupDefaultName) : row.target.group)
+                            .foregroundStyle(row.target.group.isEmpty ? .secondary : .primary)
+                            .lineLimit(1)
+                    }
                 },
                 tableColumn(.status) { row in
                     StatusBadge(status: row.stats.status, message: row.stats.displayMessage)

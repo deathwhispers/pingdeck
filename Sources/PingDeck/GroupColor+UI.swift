@@ -1,7 +1,7 @@
 import SwiftUI
 import PingCore
 
-extension TargetColorTag {
+extension GroupColor {
     public var color: Color {
         switch self {
         case .red: return .red

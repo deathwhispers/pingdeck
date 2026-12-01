@@ -15,7 +15,7 @@ struct ContentView: View {
             }
             toolbarBar
             Divider()
-            ColorFilterBar()
+            GroupFilterBar()
             Divider()
             if model.isGroupedView {
                 GroupedTargetsTableView()

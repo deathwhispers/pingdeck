@@ -4225,26 +4225,122 @@
         }
       }
     },
-    "colorTag.columnTitle": {
-      "comment": "Color tag column title in table",
+    "filter.allGroups": {
+      "comment": "Group filter: all groups",
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "标签"
+            "value": "全部分组"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tag"
+            "value": "All groups"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "タグ"
+            "value": "すべてのグループ"
+          }
+        }
+      }
+    },
+    "group.color": {
+      "comment": "Group color label",
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分组颜色"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group color"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループの色"
+          }
+        }
+      }
+    },
+    "group.color.none": {
+      "comment": "Group color: no color",
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无颜色"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No color"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色なし"
+          }
+        }
+      }
+    },
+    "group.color.hint": {
+      "comment": "Group color: requires a group name",
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先填写分组名才能设置颜色"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a group name to set its color"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色を設定するにはグループ名を入力してください"
+          }
+        }
+      }
+    },
+    "add.saveGroupColor": {
+      "comment": "Add targets: save group color button",
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存分组颜色"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save group color"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループの色を保存"
           }
         }
       }
@@ -4269,30 +4365,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "デフォルトグループ"
-          }
-        }
-      }
-    },
-    "filter.allTags": {
-      "comment": "All tags filter option label",
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全部"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "すべて"
           }
         }
       }
@@ -4441,54 +4513,6 @@
         }
       }
     },
-    "targetEditor.colorTag": {
-      "comment": "Color tag field label in target editor",
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "颜色标签"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Color Tag"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "カラータグ"
-          }
-        }
-      }
-    },
-    "targetEditor.noColorTag": {
-      "comment": "Option for no color tag in target editor",
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无标签"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "None"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "なし"
-          }
-        }
-      }
-    },
     "bulkImport.group": {
       "comment": "Bulk import group field label",
       "extractionState": "manual",
@@ -4509,30 +4533,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "グループを一括割り当て"
-          }
-        }
-      }
-    },
-    "bulkImport.colorTag": {
-      "comment": "Bulk import color tag field label",
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "统一分配颜色"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Assign Color Tag"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "カラータグを一括割り当て"
           }
         }
       }
@@ -5041,30 +5041,6 @@
         }
       }
     },
-    "detail.property.tag": {
-      "comment": "Detail panel: color tag property",
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "标签"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tag"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "タグ"
-          }
-        }
-      }
-    },
     "detail.property.successFailure": {
       "comment": "Detail panel: success and failure counts",
       "extractionState": "manual",
@@ -5493,30 +5469,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "エラー"
-          }
-        }
-      }
-    },
-    "detail.none": {
-      "comment": "Detail property: no value",
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "None"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "なし"
           }
         }
       }

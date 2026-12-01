@@ -16,9 +16,23 @@ public struct TargetRow: Identifiable, Sendable {
     }
 }
 
+/// 分组筛选胶囊的数据
+public struct GroupSummary: Identifiable, Sendable {
+    public var id: String { name }
+    /// 分组名；空字符串代表默认分组
+    public let name: String
+    public let count: Int
+    public let color: GroupColor?
+
+    public init(name: String, count: Int, color: GroupColor?) {
+        self.name = name
+        self.count = count
+        self.color = color
+    }
+}
+
 /// 分组折叠分段
-public struct TargetGroupSection: Identifiable, Sendable {
-    public var id: String { groupName }
+public struct TargetGroupSection: Identifiable, Sendable {    public var id: String { groupName }
     public let groupName: String // 空字符串对应未分组/默认分组
     public let rows: [PingTableRow]
     public let aliveCount: Int
@@ -46,7 +60,6 @@ public struct TargetGroupSection: Identifiable, Sendable {
 /// 表格排序：字段 + 方向
 struct SortSpec: Equatable {
     enum Field: String, CaseIterable {
-        case colorTag
         case target
         case group
         case status
@@ -99,6 +112,8 @@ final class PingDeckViewModel: ObservableObject {
     @Published private(set) var stats: [UUID: PingStats] = [:]
     /// 每个目标最近 200 条探测样本，仅内存保留
     @Published private(set) var samples: [UUID: [PingSample]] = [:]
+    /// 分组名到颜色的映射；空分组名（默认分组）不参与
+    @Published private(set) var groupColors: [String: GroupColor] = [:]
     @Published private(set) var isRunning = false
     @Published var selection: Set<UUID> = [] {
         didSet {
@@ -114,7 +129,7 @@ final class PingDeckViewModel: ObservableObject {
     @Published var sheet: AppSheet?
     @Published var alert: AppAlert?
     @Published var sort: SortSpec = .default
-    @Published public var selectedColorFilter: TargetColorTag? = nil
+    @Published public var selectedGroupFilter: String? = nil
     @Published public var isGroupedView: Bool = false
     @Published public var collapsedGroups: Set<String> = []
     @Published var settings: PingSettings = .default {
@@ -153,6 +168,7 @@ final class PingDeckViewModel: ObservableObject {
         let configuration = configuration ?? store.load()
         targets = configuration.targets
         settings = configuration.settings
+        groupColors = configuration.groupColors
         engine.setTargets(targets)
 
         engine.onStats = { [weak self] id, value in
@@ -193,10 +209,10 @@ final class PingDeckViewModel: ObservableObject {
     }
 
     public var filteredRows: [PingTableRow] {
-        guard let filter = selectedColorFilter else {
+        guard let filter = selectedGroupFilter else {
             return rows
         }
-        return rows.filter { $0.target.colorTag == filter }
+        return rows.filter { $0.target.group == filter }
     }
 
     public var availableGroups: [String] {
@@ -204,14 +220,40 @@ final class PingDeckViewModel: ObservableObject {
         return Array(Set(groups)).sorted()
     }
 
-    public var colorTagCounts: [TargetColorTag: Int] {
-        var counts: [TargetColorTag: Int] = [:]
+    /// 顶部筛选胶囊使用的分组摘要：具名分组按名称排序，默认分组排在最后
+    public var groupSummaries: [GroupSummary] {
+        var counts: [String: Int] = [:]
         for target in targets {
-            if let tag = target.colorTag {
-                counts[tag, default: 0] += 1
-            }
+            counts[target.group, default: 0] += 1
         }
-        return counts
+        let named = counts.keys.filter { !$0.isEmpty }.sorted()
+        let ordered = counts.keys.contains("") ? named + [""] : named
+        return ordered.map { name in
+            GroupSummary(
+                name: name,
+                count: counts[name] ?? 0,
+                color: groupColor(for: name)
+            )
+        }
+    }
+
+    /// 分组颜色；默认分组或未设置时返回 nil
+    func groupColor(for group: String) -> GroupColor? {
+        guard !group.isEmpty else { return nil }
+        return groupColors[group]
+    }
+
+    /// 设置或清除分组颜色；空分组名忽略，nil 表示清除
+    func setGroupColor(_ color: GroupColor?, for group: String) {
+        guard !group.isEmpty else { return }
+        if let color {
+            guard groupColors[group] != color else { return }
+            groupColors[group] = color
+        } else {
+            guard groupColors[group] != nil else { return }
+            groupColors.removeValue(forKey: group)
+        }
+        scheduleSave()
     }
 
     public var groupedSections: [TargetGroupSection] {
@@ -269,8 +311,6 @@ final class PingDeckViewModel: ObservableObject {
     private func compareRows(_ left: TargetRow, _ right: TargetRow) -> Bool {
         let ordering: ComparisonResult
         switch sort.field {
-        case .colorTag:
-            ordering = ordered(left.target.colorTag?.rawValue, right.target.colorTag?.rawValue)
         case .target:
             ordering = left.target.host.localizedStandardCompare(right.target.host)
         case .group:
@@ -369,14 +409,12 @@ final class PingDeckViewModel: ObservableObject {
         host: String,
         note: String,
         enabled: Bool,
-        group: String = "",
-        colorTag: TargetColorTag? = nil
+        group: String = ""
     ) -> BulkImportParser.Result {
         let result = BulkImportParser.parse(
             host: host,
             note: note,
             group: group,
-            colorTag: colorTag,
             existing: Set(targets.map { $0.host.lowercased() })
         )
         guard !result.entries.isEmpty else { return result }
@@ -387,8 +425,7 @@ final class PingDeckViewModel: ObservableObject {
                 host: entry.host,
                 note: entry.note,
                 enabled: enabled,
-                group: entry.group,
-                colorTag: entry.colorTag
+                group: entry.group
             ))
         }
         applyTargets(updated)
@@ -399,10 +436,9 @@ final class PingDeckViewModel: ObservableObject {
         host: String,
         note: String = "",
         enabled: Bool = true,
-        group: String = "",
-        colorTag: TargetColorTag? = nil
+        group: String = ""
     ) {
-        addTargets(host: host, note: note, enabled: enabled, group: group, colorTag: colorTag)
+        addTargets(host: host, note: note, enabled: enabled, group: group)
     }
 
     public func updateTarget(
@@ -410,8 +446,7 @@ final class PingDeckViewModel: ObservableObject {
         host: String,
         note: String,
         enabled: Bool,
-        group: String = "",
-        colorTag: TargetColorTag? = nil
+        group: String = ""
     ) {
         var updated = targets
         guard let index = updated.firstIndex(where: { $0.id == id }) else { return }
@@ -419,7 +454,6 @@ final class PingDeckViewModel: ObservableObject {
         updated[index].note = note
         updated[index].enabled = enabled
         updated[index].group = group
-        updated[index].colorTag = colorTag
         applyTargets(updated)
     }
 
@@ -455,6 +489,10 @@ final class PingDeckViewModel: ObservableObject {
         let validIDs = Set(updated.map(\.id))
         samples = samples.filter { validIDs.contains($0.key) }
         pendingSamples = pendingSamples.filter { validIDs.contains($0.key) }
+        if let filter = selectedGroupFilter,
+           !updated.contains(where: { $0.group == filter }) {
+            selectedGroupFilter = nil
+        }
         engine.setTargets(updated)
         scheduleSave()
     }
@@ -528,14 +566,11 @@ final class PingDeckViewModel: ObservableObject {
     func exportTargetsAsEditableText() -> String {
         targets.map { t in
             var parts = [t.host]
-            if !t.note.isEmpty || !t.group.isEmpty || t.colorTag != nil {
+            if !t.note.isEmpty || !t.group.isEmpty {
                 parts.append(t.note)
             }
-            if !t.group.isEmpty || t.colorTag != nil {
+            if !t.group.isEmpty {
                 parts.append(t.group)
-            }
-            if let color = t.colorTag {
-                parts.append(color.rawValue)
             }
             return parts.joined(separator: ", ")
         }.joined(separator: "\n")
@@ -545,14 +580,12 @@ final class PingDeckViewModel: ObservableObject {
     @discardableResult
     func replaceAllTargetsAndStart(
         _ text: String,
-        defaultGroup: String = "",
-        defaultColorTag: TargetColorTag? = nil
+        defaultGroup: String = ""
     ) -> BulkImportParser.Result {
         let result = BulkImportParser.parse(
             text,
             existing: [],
-            defaultGroup: defaultGroup,
-            defaultColorTag: defaultColorTag
+            defaultGroup: defaultGroup
         )
         guard !result.entries.isEmpty else { return result }
 
@@ -561,8 +594,7 @@ final class PingDeckViewModel: ObservableObject {
                 host: entry.host,
                 note: entry.note,
                 enabled: true,
-                group: entry.group.isEmpty ? defaultGroup : entry.group,
-                colorTag: entry.colorTag ?? defaultColorTag
+                group: entry.group.isEmpty ? defaultGroup : entry.group
             )
         }
 
@@ -607,16 +639,14 @@ final class PingDeckViewModel: ObservableObject {
     func previewBulkImport(
         _ text: String,
         mode: ImportMode = .append,
-        defaultGroup: String = "",
-        defaultColorTag: TargetColorTag? = nil
+        defaultGroup: String = ""
     ) -> BulkImportParser.Result {
         // 替换模式不与现有目标去重，因为现有目标本来就会被丢弃
         let existing = mode == .append ? Set(targets.map { $0.host.lowercased() }) : []
         return BulkImportParser.parse(
             text,
             existing: existing,
-            defaultGroup: defaultGroup,
-            defaultColorTag: defaultColorTag
+            defaultGroup: defaultGroup
         )
     }
 
@@ -625,14 +655,12 @@ final class PingDeckViewModel: ObservableObject {
     func importTargets(
         _ text: String,
         mode: ImportMode = .append,
-        defaultGroup: String = "",
-        defaultColorTag: TargetColorTag? = nil
+        defaultGroup: String = ""
     ) -> BulkImportParser.Result {
         let result = previewBulkImport(
             text,
             mode: mode,
-            defaultGroup: defaultGroup,
-            defaultColorTag: defaultColorTag
+            defaultGroup: defaultGroup
         )
         guard !result.entries.isEmpty else { return result }
         var updated = mode == .append ? targets : []
@@ -641,8 +669,7 @@ final class PingDeckViewModel: ObservableObject {
                 host: entry.host,
                 note: entry.note,
                 enabled: true,
-                group: entry.group,
-                colorTag: entry.colorTag
+                group: entry.group
             ))
         }
         clearSelection()
@@ -656,22 +683,19 @@ final class PingDeckViewModel: ObservableObject {
     func importTargetsAndStart(
         _ text: String,
         mode: ImportMode,
-        defaultGroup: String = "",
-        defaultColorTag: TargetColorTag? = nil
+        defaultGroup: String = ""
     ) -> BulkImportParser.Result {
         switch mode {
         case .replace:
             return replaceAllTargetsAndStart(
                 text,
-                defaultGroup: defaultGroup,
-                defaultColorTag: defaultColorTag
+                defaultGroup: defaultGroup
             )
         case .append:
             let result = importTargets(
                 text,
                 mode: .append,
-                defaultGroup: defaultGroup,
-                defaultColorTag: defaultColorTag
+                defaultGroup: defaultGroup
             )
             if !result.entries.isEmpty {
                 start()
@@ -806,7 +830,7 @@ final class PingDeckViewModel: ObservableObject {
         saveTimer?.invalidate()
         saveTimer = nil
         do {
-            try store.save(AppConfiguration(targets: targets, settings: settings))
+            try store.save(AppConfiguration(targets: targets, settings: settings, groupColors: groupColors))
             return true
         } catch {
             alert = AppAlert(
