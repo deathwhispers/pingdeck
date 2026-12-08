@@ -122,11 +122,27 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>public.app-category.developer-tools</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>PingDeck 需要访问局域网，以扫描网段内 IP 的占用情况。</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
 </dict>
 </plist>
 PLIST
+
+# 本地化权限说明（系统弹窗按当前语言显示）
+mkdir -p "$APP/Contents/Resources/en.lproj" \
+         "$APP/Contents/Resources/zh-Hans.lproj" \
+         "$APP/Contents/Resources/ja.lproj"
+cat > "$APP/Contents/Resources/en.lproj/InfoPlist.strings" <<'STRINGS'
+"NSLocalNetworkUsageDescription" = "PingDeck needs local network access to scan which IP addresses are in use.";
+STRINGS
+cat > "$APP/Contents/Resources/zh-Hans.lproj/InfoPlist.strings" <<'STRINGS'
+"NSLocalNetworkUsageDescription" = "PingDeck 需要访问局域网，以扫描网段内 IP 的占用情况。";
+STRINGS
+cat > "$APP/Contents/Resources/ja.lproj/InfoPlist.strings" <<'STRINGS'
+"NSLocalNetworkUsageDescription" = "PingDeck がローカルネットワーク内の IP 使用状況をスキャンするためにアクセスします。";
+STRINGS
 
 if [[ -n "${DEVELOPER_ID_APPLICATION:-}" ]]; then
   # 公证要求 Hardened Runtime + 时间戳；先签嵌套资源包再签 App
