@@ -29,6 +29,7 @@
 │  PingEngine：并发调度（槽位管理）、轮换、启停、统计聚合                                   │
 │  PingProcess：单个目标的 /sbin/ping 子进程封装，异步读 stdout/stderr，按行解析             │
 │  PingLineParser：纯函数解析 ping 输出 → PingEvent（reply/timeout/unreachable/failure）   │
+│  LANScan：网卡/网段识别、单次 Ping 探测、ARP 表解析与局域网占用扫描调度                  │
 │  BulkImportParser / TargetValidator：批量导入解析与目标校验                               │
 │  ConfigStore：JSON 配置读写 ~/Library/Application Support/PingDeck/config.json         │
 │  ExportTable / ExportFile：统一表格模型与导出出口，各格式渲染器共用同一份列定义        │
@@ -48,6 +49,7 @@
 - **配置读写可注入**：界面层通过 `ConfigStoring` 协议读写配置，默认实现写磁盘，单元测试注入内存实现——跑测试不会写坏用户真实配置。
 - **外观设置**：`AppearanceMode`（跟随系统 / 浅色 / 深色）随 `PingSettings` 持久化；旧配置缺少该字段时手写解码回落为跟随系统，避免整个配置解码失败导致目标丢失。
 - **网段展开**：批量导入与「添加」弹窗共用同一套解析（`BulkImportParser.parse(host:note:existing:)`），支持 CIDR、完整范围与末段简写。CIDR 只接受规范网络地址（主机位必须为 0），单个网段最多展开 1024 个地址；展开后的每个地址继承该行备注，并与现有目标及同批输入去重。
+- **局域网扫描**：`LANInterfaceProvider` 通过 `getifaddrs` 枚举本机活动 IPv4 网卡（排除回环、点对点 VPN 与 /31、/32），用地址与掩码推导网段；输入 `192.168.1.34/24` 会自动归一到 `192.168.1.0/24`，单次最多扫描 1024 个地址。`LANScanner` 以固定并发（默认 64）启动单次 `ping -n -c 1 -W 1000`，全部完成后读取邻居表（优先 `netstat -rn -f inet`，为空时回退 `arp -an`）：有回包或邻居表中有记录的地址判定为占用。扫描回调在内部串行队列触发，界面侧每条结果更新一次。停止扫描会终止所有进行中的 ping 进程，并用代际编号丢弃迟到结果。
 - **应用图标**：`docs/images` 下的浅色/深色源图在打包时由 `prepare-icon.swift` 裁成透明圆角，生成默认 `AppIcon.icns` 与运行时 `AppIcon-Light/Dark.png`；`AppDelegate` 通过 KVO 监听 `NSApp.effectiveAppearance` 切换 Dock 图标。
 - **表格**：使用 SwiftUI `Table` 获得原生列宽拖动、横向滚动、多选与表头排序；列显隐与顺序通过 `TableColumnCustomization` 持久化，「目标」列固定显示。`TargetRowComparator` 负责排序，并保证空值始终排在最后。
 - **错误处理**：解析 `ping` 的三类失败——目标无效（`cannot resolve host` → 状态「错误」并停止该目标进程）、网络不可达（`No route to host` → 状态「不可达」）、发包失败（`sendto:` → 计入丢包）。
@@ -69,6 +71,7 @@
 │   │   ├── PingProcess.swift      # ping 子进程封装 + 行缓冲
 │   │   ├── PingEngine.swift       # 并发调度器
 │   │   ├── BulkImport.swift       # 批量导入解析
+│   │   ├── LANScan.swift          # 局域网扫描：网段/网卡、单次 Ping、ARP、调度
 │   │   ├── TargetValidator.swift  # 目标合法性校验
 │   │   ├── ConfigStore.swift      # 配置持久化（ConfigStoring 协议 + 文件实现）
 │   │   └── Export/                # 导出模块：统一表格模型 + 各格式渲染器
@@ -86,6 +89,7 @@
 │       ├── PingDeckViewModel.swift
 │       ├── ContentView.swift      # 工具栏 / 状态栏 / 导出
 │       ├── TargetsTableView.swift # 表格（SwiftUI Table：多选 / 排序 / 列宽 / 显隐）
+│       ├── LANScanSheet.swift     # 局域网扫描面板（网段输入 / 进度 / 结果 / 加入目标）
 │       ├── TargetEditorSheet.swift
 │       ├── BulkImportSheet.swift
 │       └── SettingsSheet.swift
@@ -158,6 +162,7 @@ openssl base64 -A -in DeveloperIDApplication.p12
 3. **未启用 App Sandbox**：所以可以创建子进程；代价是不能上架 Mac App Store（沙盒会禁止 fork/exec）。
 4. **IPv6**：目标含 `:` 时自动改用 `/sbin/ping6`。
 5. **单实例**：重复启动会激活已有窗口并退出，避免两个实例互相覆盖配置。
+6. **局域网权限**：macOS 15+ 的本地网络隐私权限会限制应用读取 ARP / 邻居表。打包脚本在 `Info.plist` 中写入 `NSLocalNetworkUsageDescription`（含中英日本地化），首次使用局域网扫描时由系统弹窗授权；系统仍限制邻居表读取时，扫描会以 ICMP 回包为准，禁 Ping 的设备可能被漏判。
 
 ## 验证情况
 

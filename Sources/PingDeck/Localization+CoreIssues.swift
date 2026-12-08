@@ -25,6 +25,21 @@ extension IPv4RangeError {
     }
 }
 
+extension IPv4SubnetError {
+    var message: String {
+        switch self {
+        case .empty:
+            return String(localized: L10n.lanScanErrorEmpty)
+        case .malformed:
+            return String(localized: L10n.rangeMalformedCIDR)
+        case .ipv6Unsupported:
+            return String(localized: L10n.rangeIpv6Unsupported)
+        case .tooLarge(let hostCount, let limit):
+            return String(localized: L10n.lanScanErrorTooLarge(hostCount, limit))
+        }
+    }
+}
+
 extension BulkImportParser.RejectionReason {
     var message: String {
         switch self {

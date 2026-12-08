@@ -34,6 +34,9 @@ struct ContentView: View {
             case .addTargets:
                 AddTargetsSheet()
                     .environmentObject(model)
+            case .lanScan:
+                LANScanSheet()
+                    .environmentObject(model)
             case .settings:
                 SettingsSheet(initialLanguage: model.settings.language)
                     .environmentObject(model)
@@ -57,6 +60,13 @@ struct ContentView: View {
                 Label(String(localized: L10n.toolbarAdd), systemImage: "plus")
             }
             .help(String(localized: L10n.toolbarAddHelp))
+
+            Button {
+                model.openLANScanSheet()
+            } label: {
+                Label(String(localized: L10n.lanScanTitle), systemImage: "network")
+            }
+            .help(String(localized: L10n.lanScanToolbarHelp))
 
             Button {
                 removeSelected()

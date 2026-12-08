@@ -83,11 +83,13 @@ struct SortSpec: Equatable {
 /// 只用一个 sheet 承载弹窗，避免多个 `.sheet` 修饰符挂在同一视图上互相抢占。
 enum AppSheet: Identifiable {
     case addTargets
+    case lanScan
     case settings
 
     var id: String {
         switch self {
         case .addTargets: return "addTargets"
+        case .lanScan: return "lanScan"
         case .settings: return "settings"
         }
     }
@@ -128,6 +130,12 @@ final class PingDeckViewModel: ObservableObject {
     @Published var confirmingClearAllTargets = false
     @Published var sheet: AppSheet?
     @Published var alert: AppAlert?
+    /// 本机可扫描的 IPv4 网卡
+    @Published private(set) var lanScanInterfaces: [LANInterface] = []
+    /// 当前扫描结果，按 IP 升序
+    @Published private(set) var lanScanHosts: [LANHost] = []
+    @Published private(set) var lanScanProgress: LANScanProgress?
+    @Published private(set) var isLANScanning = false
     @Published var sort: SortSpec = .default
     @Published public var selectedGroupFilter: String? = nil
     @Published public var isGroupedView: Bool = false
@@ -141,6 +149,9 @@ final class PingDeckViewModel: ObservableObject {
     }
 
     private let engine = PingEngine()
+    private let lanScanner = LANScanner()
+    /// 扫描结果中 IP 到数组下标的映射，避免每个结果都线性查找
+    private var lanHostIndex: [String: Int] = [:]
     private let store: ConfigStoring
     private let languageDefaults: UserDefaults
     private let relaunch: () -> Void
@@ -190,6 +201,22 @@ final class PingDeckViewModel: ObservableObject {
             }
         }
         engine.updateSettings(Self.engineSettings(from: settings))
+
+        lanScanner.onHost = { [weak self] host in
+            DispatchQueue.main.async {
+                self?.applyLANHost(host)
+            }
+        }
+        lanScanner.onProgress = { [weak self] progress in
+            DispatchQueue.main.async {
+                self?.lanScanProgress = progress
+            }
+        }
+        lanScanner.onFinish = { [weak self] in
+            DispatchQueue.main.async {
+                self?.isLANScanning = false
+            }
+        }
     }
 
     convenience init(configStore: ConfigStoring) {
@@ -556,6 +583,81 @@ final class PingDeckViewModel: ObservableObject {
 
     func openSettingsSheet() {
         sheet = .settings
+    }
+
+    // MARK: - 局域网扫描
+
+    func openLANScanSheet() {
+        refreshLANInterfaces()
+        // 每次打开都从空白结果开始，避免旧结果与当前网段输入不一致
+        if !isLANScanning {
+            lanScanHosts = []
+            lanScanProgress = nil
+            lanHostIndex = [:]
+        }
+        sheet = .lanScan
+    }
+
+    /// 重新读取本机活动网卡
+    func refreshLANInterfaces() {
+        lanScanInterfaces = LANInterfaceProvider.activeIPv4Interfaces()
+    }
+
+    /// 开始扫描一个网段；结果会先以「扫描中」占位，随后逐条更新
+    func startLANScan(subnet: IPv4Subnet) {
+        let addresses = subnet.hostAddresses
+        guard !addresses.isEmpty else { return }
+
+        lanScanHosts = addresses.map { LANHost(ip: $0) }
+        lanHostIndex = Dictionary(uniqueKeysWithValues: addresses.enumerated().map { ($1, $0) })
+        lanScanProgress = LANScanProgress(completed: 0, total: addresses.count)
+        isLANScanning = true
+        lanScanner.start(subnet: subnet)
+    }
+
+    func stopLANScan() {
+        // 状态统一由扫描器的 onFinish 回调更新，避免停止后立刻开始新扫描时
+        // 迟到的结束回调把新扫描误标为已停止。
+        lanScanner.stop()
+    }
+
+    /// 关闭扫描面板时一并停止仍在进行的扫描
+    func closeLANScanSheet() {
+        stopLANScan()
+        closeSheet()
+    }
+
+    private func applyLANHost(_ host: LANHost) {
+        guard let index = lanHostIndex[host.ip], lanScanHosts.indices.contains(index) else { return }
+        var updated = lanScanHosts
+        updated[index] = host
+        lanScanHosts = updated
+    }
+
+    /// 把扫描到的 IP 加入监控目标；已存在的目标会跳过。
+    /// 是否立即开始探测由调用方决定（扫描面板在添加后统一启动）。
+    @discardableResult
+    func addLANHostsToTargets(_ ips: [String]) -> (added: Int, skipped: Int) {
+        var updated = targets
+        var seen = Set(updated.map { $0.host.lowercased() })
+        var added = 0
+        var skipped = 0
+
+        for ip in ips {
+            let key = ip.lowercased()
+            guard !key.isEmpty else { continue }
+            guard !seen.contains(key) else {
+                skipped += 1
+                continue
+            }
+            seen.insert(key)
+            updated.append(PingTarget(host: ip))
+            added += 1
+        }
+
+        guard added > 0 else { return (0, skipped) }
+        applyTargets(updated)
+        return (added, skipped)
     }
 
     func openBulkImportSheet() {

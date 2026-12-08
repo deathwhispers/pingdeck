@@ -963,6 +963,303 @@ enum L10n {
     }
 
     /**
+     LAN scan add selected addresses button help
+     
+     Localized string for key “lanScan.add.help” in table “Localizable.xcstrings”.
+     */
+    static var lanScanAddHelp: LocalizedStringResource {
+        LocalizedStringResource("lanScan.add.help", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan button to add selected used addresses with count
+     
+     Localized string for key “lanScan.addSelected” in table “Localizable.xcstrings”.
+     */
+    static func lanScanAddSelected(_ arg1: Int) -> LocalizedStringResource {
+        LocalizedStringResource("lanScan.addSelected", defaultValue: "\(arg1, specifier: "%lld")", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan add button label when nothing is selected
+     
+     Localized string for key “lanScan.addSelected.none” in table “Localizable.xcstrings”.
+     */
+    static var lanScanAddSelectedNone: LocalizedStringResource {
+        LocalizedStringResource("lanScan.addSelected.none", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan success alert message after adding targets
+     
+     Localized string for key “lanScan.alert.added.message” in table “Localizable.xcstrings”.
+     */
+    static func lanScanAlertAddedMessage(_ arg1: Int) -> LocalizedStringResource {
+        LocalizedStringResource("lanScan.alert.added.message", defaultValue: "\(arg1, specifier: "%lld")", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan success alert message for skipped duplicate targets
+     
+     Localized string for key “lanScan.alert.added.skipped” in table “Localizable.xcstrings”.
+     */
+    static func lanScanAlertAddedSkipped(_ arg1: Int) -> LocalizedStringResource {
+        LocalizedStringResource("lanScan.alert.added.skipped", defaultValue: "\(arg1, specifier: "%lld")", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan success alert title after adding targets
+     
+     Localized string for key “lanScan.alert.added.title” in table “Localizable.xcstrings”.
+     */
+    static var lanScanAlertAddedTitle: LocalizedStringResource {
+        LocalizedStringResource("lanScan.alert.added.title", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan alert message when all selected addresses already exist
+     
+     Localized string for key “lanScan.alert.noNew.message” in table “Localizable.xcstrings”.
+     */
+    static var lanScanAlertNoNewMessage: LocalizedStringResource {
+        LocalizedStringResource("lanScan.alert.noNew.message", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan alert title when all selected addresses already exist
+     
+     Localized string for key “lanScan.alert.noNew.title” in table “Localizable.xcstrings”.
+     */
+    static var lanScanAlertNoNewTitle: LocalizedStringResource {
+        LocalizedStringResource("lanScan.alert.noNew.title", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan table column for IP address
+     
+     Localized string for key “lanScan.column.ip” in table “Localizable.xcstrings”.
+     */
+    static var lanScanColumnIp: LocalizedStringResource {
+        LocalizedStringResource("lanScan.column.ip", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan table column for latency
+     
+     Localized string for key “lanScan.column.latency” in table “Localizable.xcstrings”.
+     */
+    static var lanScanColumnLatency: LocalizedStringResource {
+        LocalizedStringResource("lanScan.column.latency", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan table column for MAC address
+     
+     Localized string for key “lanScan.column.mac” in table “Localizable.xcstrings”.
+     */
+    static var lanScanColumnMac: LocalizedStringResource {
+        LocalizedStringResource("lanScan.column.mac", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan hint shown before any scan result exists
+     
+     Localized string for key “lanScan.emptyHint” in table “Localizable.xcstrings”.
+     */
+    static var lanScanEmptyHint: LocalizedStringResource {
+        LocalizedStringResource("lanScan.emptyHint", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan validation error for an empty subnet
+     
+     Localized string for key “lanScan.error.empty” in table “Localizable.xcstrings”.
+     */
+    static var lanScanErrorEmpty: LocalizedStringResource {
+        LocalizedStringResource("lanScan.error.empty", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan validation error when the subnet has too many addresses
+     
+     Localized string for key “lanScan.error.tooLarge” in table “Localizable.xcstrings”.
+     */
+    static func lanScanErrorTooLarge(_ arg1: Int, _ arg2: Int) -> LocalizedStringResource {
+        LocalizedStringResource("lanScan.error.tooLarge", defaultValue: "\(arg1, specifier: "%lld")\(arg2, specifier: "%lld")", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan filter for all addresses
+     
+     Localized string for key “lanScan.filter.all” in table “Localizable.xcstrings”.
+     */
+    static var lanScanFilterAll: LocalizedStringResource {
+        LocalizedStringResource("lanScan.filter.all", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan filter for unused addresses
+     
+     Localized string for key “lanScan.filter.unused” in table “Localizable.xcstrings”.
+     */
+    static var lanScanFilterUnused: LocalizedStringResource {
+        LocalizedStringResource("lanScan.filter.unused", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan filter for used addresses
+     
+     Localized string for key “lanScan.filter.used” in table “Localizable.xcstrings”.
+     */
+    static var lanScanFilterUsed: LocalizedStringResource {
+        LocalizedStringResource("lanScan.filter.used", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan interface menu help
+     
+     Localized string for key “lanScan.interface.menuHelp” in table “Localizable.xcstrings”.
+     */
+    static var lanScanInterfaceMenuHelp: LocalizedStringResource {
+        LocalizedStringResource("lanScan.interface.menuHelp", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan interface menu item that exceeds the scan limit
+     
+     Localized string for key “lanScan.interface.tooLarge” in table “Localizable.xcstrings”.
+     */
+    static func lanScanInterfaceTooLarge(_ arg1: String) -> LocalizedStringResource {
+        LocalizedStringResource("lanScan.interface.tooLarge", defaultValue: "\(arg1)", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan detection method hint
+     
+     Localized string for key “lanScan.method.help” in table “Localizable.xcstrings”.
+     */
+    static var lanScanMethodHelp: LocalizedStringResource {
+        LocalizedStringResource("lanScan.method.help", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan interface menu shown when no interface is detected
+     
+     Localized string for key “lanScan.noInterface” in table “Localizable.xcstrings”.
+     */
+    static var lanScanNoInterface: LocalizedStringResource {
+        LocalizedStringResource("lanScan.noInterface", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan progress with completed and total counts
+     
+     Localized string for key “lanScan.progress” in table “Localizable.xcstrings”.
+     */
+    static func lanScanProgress(_ arg1: Int, _ arg2: Int) -> LocalizedStringResource {
+        LocalizedStringResource("lanScan.progress", defaultValue: "\(arg1, specifier: "%lld")\(arg2, specifier: "%lld")", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan button that selects all used addresses
+     
+     Localized string for key “lanScan.selectAllUsed” in table “Localizable.xcstrings”.
+     */
+    static var lanScanSelectAllUsed: LocalizedStringResource {
+        LocalizedStringResource("lanScan.selectAllUsed", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan start button
+     
+     Localized string for key “lanScan.start” in table “Localizable.xcstrings”.
+     */
+    static var lanScanStart: LocalizedStringResource {
+        LocalizedStringResource("lanScan.start", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan host status while waiting for a probe result
+     
+     Localized string for key “lanScan.status.pending” in table “Localizable.xcstrings”.
+     */
+    static var lanScanStatusPending: LocalizedStringResource {
+        LocalizedStringResource("lanScan.status.pending", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan host status for an unused address
+     
+     Localized string for key “lanScan.status.unused” in table “Localizable.xcstrings”.
+     */
+    static var lanScanStatusUnused: LocalizedStringResource {
+        LocalizedStringResource("lanScan.status.unused", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan host status for an occupied address
+     
+     Localized string for key “lanScan.status.used” in table “Localizable.xcstrings”.
+     */
+    static var lanScanStatusUsed: LocalizedStringResource {
+        LocalizedStringResource("lanScan.status.used", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan stop button
+     
+     Localized string for key “lanScan.stop” in table “Localizable.xcstrings”.
+     */
+    static var lanScanStop: LocalizedStringResource {
+        LocalizedStringResource("lanScan.stop", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan subnet input label
+     
+     Localized string for key “lanScan.subnet.label” in table “Localizable.xcstrings”.
+     */
+    static var lanScanSubnetLabel: LocalizedStringResource {
+        LocalizedStringResource("lanScan.subnet.label", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan subnet input placeholder
+     
+     Localized string for key “lanScan.subnet.placeholder” in table “Localizable.xcstrings”.
+     */
+    static var lanScanSubnetPlaceholder: LocalizedStringResource {
+        LocalizedStringResource("lanScan.subnet.placeholder", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan summary with used and unused counts
+     
+     Localized string for key “lanScan.summary” in table “Localizable.xcstrings”.
+     */
+    static func lanScanSummary(_ arg1: Int, _ arg2: Int) -> LocalizedStringResource {
+        LocalizedStringResource("lanScan.summary", defaultValue: "\(arg1, specifier: "%lld")\(arg2, specifier: "%lld")", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan sheet title and toolbar button
+     
+     Localized string for key “lanScan.title” in table “Localizable.xcstrings”.
+     */
+    static var lanScanTitle: LocalizedStringResource {
+        LocalizedStringResource("lanScan.title", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
+     LAN scan toolbar button help
+     
+     Localized string for key “lanScan.toolbar.help” in table “Localizable.xcstrings”.
+     */
+    static var lanScanToolbarHelp: LocalizedStringResource {
+        LocalizedStringResource("lanScan.toolbar.help", table: "Localizable", bundle: l10nBundleDescription)
+    }
+
+    /**
      Restart later button
      
      Localized string for key “language.restartPrompt.later” in table “Localizable.xcstrings”.
