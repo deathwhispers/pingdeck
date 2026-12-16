@@ -136,7 +136,9 @@ final class PingDeckViewModel: ObservableObject {
     @Published private(set) var lanScanHosts: [LANHost] = []
     @Published private(set) var lanScanProgress: LANScanProgress?
     @Published private(set) var isLANScanning = false
-    @Published var sort: SortSpec = .default
+    @Published var sort: SortSpec = .default {
+        didSet { rowsCache = nil }
+    }
     @Published public var selectedGroupFilter: String? = nil
     @Published public var isGroupedView: Bool = false
     @Published public var collapsedGroups: Set<String> = []
@@ -157,8 +159,11 @@ final class PingDeckViewModel: ObservableObject {
     private let relaunch: () -> Void
     private var pendingStats: [UUID: PingStats] = [:]
     private var pendingSamples: [UUID: [PingSample]] = [:]
+    private var pendingLANHosts: [String: LANHost] = [:]
+    private var rowsCache: [TargetRow]?
     private var flushTimer: Timer?
     private var saveTimer: Timer?
+    private var lanHostFlushTimer: Timer?
     static let sampleLimit = 200
     private lazy var timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -214,6 +219,7 @@ final class PingDeckViewModel: ObservableObject {
         }
         lanScanner.onFinish = { [weak self] in
             DispatchQueue.main.async {
+                self?.flushLANHosts()
                 self?.isLANScanning = false
             }
         }
@@ -226,13 +232,17 @@ final class PingDeckViewModel: ObservableObject {
     deinit {
         flushTimer?.invalidate()
         saveTimer?.invalidate()
+        lanHostFlushTimer?.invalidate()
     }
 
     // MARK: - 派生数据
 
     var rows: [TargetRow] {
+        if let cached = rowsCache { return cached }
         let list = targets.map { TargetRow(id: $0.id, target: $0, stats: stats[$0.id] ?? PingStats()) }
-        return list.sorted(by: compareRows)
+            .sorted(by: compareRows)
+        rowsCache = list
+        return list
     }
 
     public var filteredRows: [PingTableRow] {
@@ -502,6 +512,7 @@ final class PingDeckViewModel: ObservableObject {
         clearSelection()
         applyTargets([])
         stats = [:]
+        rowsCache = nil
     }
 
     func setEnabled(id: UUID, enabled: Bool) {
@@ -513,6 +524,7 @@ final class PingDeckViewModel: ObservableObject {
 
     private func applyTargets(_ updated: [PingTarget]) {
         targets = updated
+        rowsCache = nil
         let validIDs = Set(updated.map(\.id))
         samples = samples.filter { validIDs.contains($0.key) }
         pendingSamples = pendingSamples.filter { validIDs.contains($0.key) }
@@ -591,6 +603,9 @@ final class PingDeckViewModel: ObservableObject {
         refreshLANInterfaces()
         // 每次打开都从空白结果开始，避免旧结果与当前网段输入不一致
         if !isLANScanning {
+            lanHostFlushTimer?.invalidate()
+            lanHostFlushTimer = nil
+            pendingLANHosts.removeAll()
             lanScanHosts = []
             lanScanProgress = nil
             lanHostIndex = [:]
@@ -608,6 +623,9 @@ final class PingDeckViewModel: ObservableObject {
         let addresses = subnet.hostAddresses
         guard !addresses.isEmpty else { return }
 
+        lanHostFlushTimer?.invalidate()
+        lanHostFlushTimer = nil
+        pendingLANHosts.removeAll()
         lanScanHosts = addresses.map { LANHost(ip: $0) }
         lanHostIndex = Dictionary(uniqueKeysWithValues: addresses.enumerated().map { ($1, $0) })
         lanScanProgress = LANScanProgress(completed: 0, total: addresses.count)
@@ -629,9 +647,32 @@ final class PingDeckViewModel: ObservableObject {
 
     private func applyLANHost(_ host: LANHost) {
         guard let index = lanHostIndex[host.ip], lanScanHosts.indices.contains(index) else { return }
+        guard lanScanHosts[index] != host else { return }
+        pendingLANHosts[host.ip] = host
+        guard lanHostFlushTimer == nil else { return }
+        lanHostFlushTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { [weak self] _ in
+            self?.flushLANHosts()
+        }
+    }
+
+    private func flushLANHosts() {
+        lanHostFlushTimer?.invalidate()
+        lanHostFlushTimer = nil
+        guard !pendingLANHosts.isEmpty else { return }
+
         var updated = lanScanHosts
-        updated[index] = host
-        lanScanHosts = updated
+        var changed = false
+        for (ip, host) in pendingLANHosts {
+            guard let index = lanHostIndex[ip],
+                  updated.indices.contains(index),
+                  updated[index] != host else { continue }
+            updated[index] = host
+            changed = true
+        }
+        pendingLANHosts.removeAll()
+        if changed {
+            lanScanHosts = updated
+        }
     }
 
     /// 把扫描到的 IP 加入监控目标；已存在的目标会跳过。
@@ -864,11 +905,13 @@ final class PingDeckViewModel: ObservableObject {
         stats = [:]
         samples = [:]
         pendingSamples.removeAll()
+        rowsCache = nil
     }
 
     /// 供测试或内部更新目标的统计结果
     func setStats(for id: UUID, _ newStats: PingStats) {
         stats[id] = newStats
+        rowsCache = nil
     }
 
     // MARK: - 统计刷新
@@ -902,20 +945,29 @@ final class PingDeckViewModel: ObservableObject {
         flushTimer = nil
         guard !pendingStats.isEmpty || !pendingSamples.isEmpty else { return }
 
-        for (id, value) in pendingStats {
-            stats[id] = value
-        }
-        pendingStats.removeAll()
-
-        for (id, values) in pendingSamples {
-            var list = samples[id] ?? []
-            list.append(contentsOf: values)
-            if list.count > Self.sampleLimit {
-                list.removeFirst(list.count - Self.sampleLimit)
+        if !pendingStats.isEmpty {
+            var updated = stats
+            for (id, value) in pendingStats {
+                updated[id] = value
             }
-            samples[id] = list
+            pendingStats.removeAll()
+            stats = updated
+            rowsCache = nil
         }
-        pendingSamples.removeAll()
+
+        if !pendingSamples.isEmpty {
+            var updated = samples
+            for (id, values) in pendingSamples {
+                var list = updated[id] ?? []
+                list.append(contentsOf: values)
+                if list.count > Self.sampleLimit {
+                    list.removeFirst(list.count - Self.sampleLimit)
+                }
+                updated[id] = list
+            }
+            pendingSamples.removeAll()
+            samples = updated
+        }
     }
 
     // MARK: - 配置保存

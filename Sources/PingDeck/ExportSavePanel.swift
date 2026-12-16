@@ -88,7 +88,7 @@ enum ExportSavePanel {
         case .selection:
             return String(localized: L10n.toolbarExportSelected(model.selection.count))
         case .all, .automatic:
-            return String(localized: L10n.toolbarExportAll(model.rows.count))
+            return String(localized: L10n.toolbarExportAll(model.targets.count))
         }
     }
 
