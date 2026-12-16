@@ -6,12 +6,13 @@ struct GroupedTargetsTableView: View {
     @EnvironmentObject private var model: PingDeckViewModel
 
     var body: some View {
-        if model.groupedSections.isEmpty {
+        let sections = model.groupedSections
+        if sections.isEmpty {
             emptyState
         } else {
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    ForEach(model.groupedSections) { section in
+                    ForEach(sections) { section in
                         GroupSectionCard(section: section)
                     }
                 }
@@ -42,8 +43,7 @@ struct GroupSectionCard: View {
     let section: TargetGroupSection
 
     private var isAllSelected: Bool {
-        let ids = Set(section.rows.map(\.id))
-        return !ids.isEmpty && ids.isSubset(of: model.selection)
+        !section.rows.isEmpty && section.rows.allSatisfy { model.selection.contains($0.id) }
     }
 
     var body: some View {

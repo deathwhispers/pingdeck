@@ -172,16 +172,17 @@ struct TargetsTableView: View {
     @Binding var columnCustomization: TableColumnCustomization<TargetRow>
 
     var body: some View {
-        if model.filteredRows.isEmpty {
+        let rows = model.filteredRows
+        if rows.isEmpty {
             emptyState
         } else {
-            table
+            table(rows)
         }
     }
 
-    private var table: some View {
+    private func table(_ rows: [TargetRow]) -> some View {
         Table(
-            model.filteredRows,
+            rows,
             selection: $model.selection,
             sortOrder: sortOrder,
             columnCustomization: $columnCustomization
