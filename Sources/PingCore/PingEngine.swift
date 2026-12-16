@@ -133,6 +133,7 @@ public final class PingEngine {
     }
 
     private func applyTargetsLocked(_ newTargets: [PingTarget]) {
+        let previousTargets = targets
         var newMap: [UUID: PingTarget] = [:]
         for target in newTargets { newMap[target.id] = target }
         targets = newMap
@@ -165,6 +166,15 @@ public final class PingEngine {
             lastFailure.removeValue(forKey: id)
         }
         pending.removeAll { newMap[$0] == nil }
+
+        // 地址发生变化的目标：终止旧地址的进程，下面的入队逻辑会按新地址重新启动
+        for target in newTargets where target.enabled {
+            guard processes[target.id] != nil,
+                  let previous = previousTargets[target.id],
+                  previous.host != target.host else { continue }
+            stopProcessLocked(id: target.id)
+            pending.removeAll { $0 == target.id }
+        }
 
         guard running else { return }
         // 新启用或刚恢复启用的目标重新入队
