@@ -84,8 +84,15 @@ public final class PingProcess {
         [
             "-i", String(format: "%.2f", configuration.interval),
             "-s", String(configuration.packetSize),
-            host,
+            normalizedHost(host),
         ]
+    }
+
+    /// `ping6` 不接受 `[::1]` 这类 URL 风格的方括号写法，去掉首尾方括号
+    static func normalizedHost(_ host: String) -> String {
+        guard host.hasPrefix("["), host.hasSuffix("]"), host.count > 2 else { return host }
+        let inner = host.dropFirst().dropLast()
+        return inner.contains(":") ? String(inner) : host
     }
 
     public func start() throws {
