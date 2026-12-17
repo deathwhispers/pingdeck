@@ -195,4 +195,44 @@ extension EngineSchedulingTests {
 
         XCTAssertEqual(Set(expired), Set([ids[0], ids[1], ids[3]]))
     }
+
+    func testStaleThresholdIncludesNextProbeGap() {
+        XCTAssertEqual(PingEngine.staleThreshold(interval: 10, timeout: 2), 12)
+        XCTAssertEqual(PingEngine.staleThreshold(interval: 0.5, timeout: 1), 1.5)
+    }
+
+    /// interval 大于 timeout 时，健康目标在两次回包之间不应被判超时
+    func testLargeIntervalDoesNotMarkHealthyTargetTimeout() {
+        let engine = PingEngine()
+        engine.updateSettings(PingEngine.Settings(interval: 2, timeout: 1, maxConcurrent: 1, rotationInterval: 0))
+
+        let target = PingTarget(host: "127.0.0.1")
+        let lock = NSLock()
+        var sawAlive = false
+        var sawTimeout = false
+        engine.onStats = { id, stats in
+            guard id == target.id else { return }
+            lock.lock()
+            if stats.status == .alive { sawAlive = true }
+            if stats.status == .timeout { sawTimeout = true }
+            lock.unlock()
+        }
+        engine.setTargets([target])
+        engine.start()
+
+        let alive = waitUntil({
+            lock.lock()
+            defer { lock.unlock() }
+            return sawAlive
+        }, timeout: 5.0)
+        XCTAssertTrue(alive, "应当收到环回地址的回包")
+
+        Thread.sleep(forTimeInterval: 2.5)
+        engine.stop()
+
+        lock.lock()
+        let timedOut = sawTimeout
+        lock.unlock()
+        XCTAssertFalse(timedOut, "回包间隔内不应误判超时")
+    }
 }

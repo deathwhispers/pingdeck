@@ -367,14 +367,21 @@ public final class PingEngine {
         pumpLocked()
     }
 
-    /// 超过「单包超时」时间没有收到回包的目标标记为超时
+    /// 静默判定阈值：上一包之后，下一包最迟在一个 `interval` 后发出，
+    /// 再等待 `timeout`；超过两者之和仍无回包才视为超时
+    static func staleThreshold(interval: TimeInterval, timeout: TimeInterval) -> TimeInterval {
+        interval + timeout
+    }
+
+    /// 超过阈值没有收到回包的目标标记为超时
     private func applyStaleTimeoutLocked() {
         let now = Date()
+        let threshold = Self.staleThreshold(interval: settings.interval, timeout: settings.timeout)
         let ids = Array(processes.keys)
         for id in ids {
             guard var value = stats[id] else { continue }
             guard let reference = value.lastResponseAt ?? startedAt[id] else { continue }
-            guard now.timeIntervalSince(reference) > settings.timeout else { continue }
+            guard now.timeIntervalSince(reference) > threshold else { continue }
             guard value.status == .alive || value.status == .running else { continue }
             value.status = .timeout
             stats[id] = value
