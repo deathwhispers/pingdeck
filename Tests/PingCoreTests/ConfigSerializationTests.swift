@@ -121,6 +121,13 @@ final class ConfigSerializationTests: XCTestCase {
         XCTAssertEqual(arguments.last, "1.1.1.1")
     }
 
+    func testPingProcessArgumentsStripIPv6Brackets() {
+        let configuration = PingProcess.Configuration(interval: 1, timeout: 2, packetSize: 56)
+        XCTAssertEqual(PingProcess.arguments(host: "[::1]", configuration: configuration).last, "::1")
+        XCTAssertEqual(PingProcess.arguments(host: "::1", configuration: configuration).last, "::1")
+        XCTAssertEqual(PingProcess.arguments(host: "[fe80::1%en0]", configuration: configuration).last, "fe80::1%en0")
+    }
+
     func testPingProcessConfigurationClampsPacketSize() {
         XCTAssertEqual(
             PingProcess.Configuration(packetSize: 1).packetSize,
