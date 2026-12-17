@@ -126,14 +126,14 @@ struct PingDeckApp: App {
                     ExportSavePanel.present(scope: .automatic, model: model)
                 }
                 .keyboardShortcut("s", modifiers: .command)
-                .disabled(model.rows.isEmpty)
+                .disabled(model.targets.isEmpty)
 
                 Divider()
 
-                Button(String(localized: L10n.toolbarExportAll(model.rows.count))) {
+                Button(String(localized: L10n.toolbarExportAll(model.targets.count))) {
                     ExportSavePanel.present(scope: .all, model: model)
                 }
-                .disabled(model.rows.isEmpty)
+                .disabled(model.targets.isEmpty)
 
                 Button(String(localized: L10n.toolbarExportSelected(model.selection.count))) {
                     ExportSavePanel.present(scope: .selection, model: model)

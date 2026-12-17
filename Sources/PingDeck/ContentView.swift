@@ -141,7 +141,7 @@ struct ContentView: View {
             } label: {
                 Label(String(localized: L10n.toolbarSave), systemImage: "square.and.arrow.down")
             }
-            .disabled(model.rows.isEmpty)
+            .disabled(model.targets.isEmpty)
             .help(String(localized: L10n.toolbarExportHelp))
 
             Button {
