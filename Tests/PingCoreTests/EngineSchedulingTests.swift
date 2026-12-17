@@ -235,4 +235,42 @@ extension EngineSchedulingTests {
         lock.unlock()
         XCTAssertFalse(timedOut, "回包间隔内不应误判超时")
     }
+
+    /// 目标地址变化后应重启探测进程，改为探测新地址
+    func testChangingHostRestartsProbeProcess() {
+        let engine = PingEngine()
+        engine.updateSettings(PingEngine.Settings(interval: 0.3, timeout: 1, maxConcurrent: 1, rotationInterval: 0))
+
+        var target = PingTarget(host: "127.0.0.1")
+        let targetID = target.id
+        let lock = NSLock()
+        var latest: PingStats?
+        engine.onStats = { id, stats in
+            guard id == targetID else { return }
+            lock.lock()
+            latest = stats
+            lock.unlock()
+        }
+        engine.setTargets([target])
+        engine.start()
+
+        let alive = waitUntil({
+            lock.lock()
+            defer { lock.unlock() }
+            return latest?.status == .alive
+        }, timeout: 5.0)
+        XCTAssertTrue(alive, "应当先收到环回地址的回包")
+
+        target.host = "nope.invalid"
+        engine.setTargets([target])
+
+        let errored = waitUntil({
+            lock.lock()
+            defer { lock.unlock() }
+            return latest?.status == .error
+        }, timeout: 8.0)
+        engine.stop()
+
+        XCTAssertTrue(errored, "地址变更后应重启进程并探测新地址")
+    }
 }
