@@ -473,6 +473,7 @@ public final class LANScanner {
     public typealias ARPProvider = () -> [String: String]
 
     private let queue = DispatchQueue(label: "com.pingdeck.lan-scan")
+    private let probeQueue: OperationQueue
     private let configuration: Configuration
     private let customProbe: Probe?
     private let arpProvider: ARPProvider
@@ -502,6 +503,11 @@ public final class LANScanner {
         self.configuration = configuration
         self.customProbe = probe
         self.arpProvider = arpProvider
+        let probeQueue = OperationQueue()
+        probeQueue.name = "com.pingdeck.lan-scan.probe"
+        probeQueue.maxConcurrentOperationCount = configuration.maxConcurrent
+        probeQueue.qualityOfService = .userInitiated
+        self.probeQueue = probeQueue
     }
 
     /// 开始扫描；会先停止上一轮扫描
@@ -559,7 +565,7 @@ public final class LANScanner {
             let ip = pending.removeFirst()
             active += 1
             let timeout = configuration.timeout
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            probeQueue.addOperation { [weak self] in
                 guard let self else { return }
                 let latency = self.probe(host: ip, timeout: timeout)
                 self.queue.async {
