@@ -936,9 +936,11 @@ final class PingDeckViewModel: ObservableObject {
 
     private func scheduleFlush() {
         guard flushTimer == nil else { return }
-        flushTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: false) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.25, repeats: false) { [weak self] _ in
             self?.flushStats()
         }
+        RunLoop.main.add(timer, forMode: .common)
+        flushTimer = timer
     }
 
     private func flushStats() {
@@ -974,9 +976,11 @@ final class PingDeckViewModel: ObservableObject {
 
     private func scheduleSave() {
         saveTimer?.invalidate()
-        saveTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.5, repeats: false) { [weak self] _ in
             self?.saveNow()
         }
+        RunLoop.main.add(timer, forMode: .common)
+        saveTimer = timer
     }
 
     @discardableResult
